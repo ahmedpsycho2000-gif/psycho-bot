@@ -268,7 +268,7 @@ function settings(c) {
       ["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`],
       ["🌾 إغارة", `x-rd-${n}`], ["🔭 تجسس", `x-sc-${n}`], ["🚚 سلّم", `x-dv-${n}`],
       ["⚔ حملات", `x-cp-${n}`], ["🏇 الفارس", `x-kn-${n}`], ["🎲 النرد", `x-yt-${n}`],
-      ["🛡 حط درع", `x-sh-${n}`], ["⏱ مؤقتاته", `x-tm-${n}`], ["📊 حالته", `x-st-${n}`],
+      ["🛡 حط درع", `x-sh-${n}`], ["⏱ مؤقتاته", `x-tm-${n}`], ["💰 اقرا الموارد والحقيبة", `x-st-${n}`],
       ["🎛 خيارات الإغارة", `x-ro-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
     ])], true),
     el("div", { class: "group", text: "الحساب" }),
@@ -309,7 +309,7 @@ function stats(c) {
   const res = c.res || [];
   app.append(block("💰 الموارد والدهب", res.map(([what, value, at]) =>
     el("div", { class: "stat" }, el("span", { text: what }), el("b", {}, el("bdi", { text: value }), at ? ` · ${at}` : ""))),
-    "لسه البوت مش بيقرا الموارد والدهب — جاية قريب."));
+    "لسه ما اتقراش — دوس «💰 اقرا الموارد والحقيبة» في الأوامر (النسخة لازم تكون مفتوحة)."));
   if (D.slim) {                // too many castles for one link: the bot left the numbers out (remote/mini_app.py)
     app.append(el("p", { class: "note", text: "الحسابات كتير على اللينك، فالأرقام مش هنا. ابعت /tasks أو «📦 المحصّل» في البوت." }));
     return;
