@@ -1,7 +1,7 @@
 // The phone app's worker (2026-12-14): the page's own files from the network first, the last copy when offline,
 // and a tap on a notification opens the app. It never sees the castles: they live in the page's «#» / storage.
 "use strict";
-const SHELL = "psy-shell-v1";
+const SHELL = "psy-shell-v2";
 const FILES = ["./", "./index.html", "./app.js", "./style.css", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,6 +18,17 @@ self.addEventListener("fetch", (e) => {
     caches.open(SHELL).then((c) => c.put(e.request, copy));
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+});
+
+// the danger bell (2026-12-14): the app sends a sealed message through the phone's own push service; the phone opens it
+// here and rings, even with the app closed. Nothing else comes this way.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { t: "⚠ P. S. Y. C. H. O", b: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.t || "⚠ خطر", {
+    body: d.b || "", icon: "icon-192.png", badge: "icon-192.png", dir: "rtl", lang: "ar",
+    tag: d.d ? "psy-danger" : "psy", renotify: true, requireInteraction: !!d.d, vibrate: [700, 250, 700, 250, 1200],
+  }));
 });
 
 self.addEventListener("notificationclick", (e) => {

@@ -8,6 +8,11 @@
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
+  "shortcuts": [
+    {"name": "⛔ وقف الكل", "short_name": "وقف الكل", "url": "./index.html?go=stop", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "📨 الرسايل", "short_name": "الرسايل", "url": "./index.html?go=msgs", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "🏰 القلاع", "short_name": "القلاع", "url": "./index.html?go=list", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+  ],
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}

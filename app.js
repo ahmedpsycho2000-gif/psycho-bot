@@ -52,47 +52,582 @@ function either(a, b) { return a == null ? b : a; }   // no «??»: older phones
 function fmt(m) { return m == null ? "—" : `${m}M`; }
 
 // ---------------------------------------------------------------- pages
-function go(to) { back.push(page); page = to; draw(); }
+// ---------------------------------------------------------------- «🎨 شكل التطبيق» (2026-12-14: «اعمله custmoise»)
+// kept on this phone only (localStorage), nothing goes to the app
+const THEMES = {
+  gold: ["دهبي", "#ffc928", "#fff3a8, #ffd54a 28%, #e8a90c 52%, #ffdf6e 74%, #c98a00", "255, 201, 40"],
+  blue: ["أزرق", "#4fc3ff", "#d6f3ff, #7fd4ff 28%, #1f9be8 52%, #8fdcff 74%, #1676c2", "79, 195, 255"],
+  red: ["أحمر", "#ff5d5d", "#ffd0c8, #ff8a7a 28%, #e8332a 52%, #ff9a8a 74%, #b31e1e", "255, 93, 93"],
+  green: ["أخضر", "#3ddc84", "#d4ffe6, #79f0ad 28%, #1fb866 52%, #8ff5bc 74%, #138a4b", "61, 220, 132"],
+  purple: ["بنفسجي", "#b98cff", "#eadcff, #c9a6ff 28%, #8a55f0 52%, #d2b5ff 74%, #6533c2", "185, 140, 255"],
+};
+const TILES = [["all", "⚔", "أوامر لكل القلاع"], ["turns", "🔄", "فتح بالدور"], ["reports", "📊", "الحالة والتقارير"],
+               ["list", "🏰", "تعديل قلعة"], ["msgs", "📨", "الرسايل"], ["season", "🎪", "أحداث موسمية"],
+               ["dangers", "🛡", "سجل الخطر"], ["rank", "🏆", "مقارنة القلاع"]];
+const UI_KEY = "psy.ui";
+let UI = { theme: "gold", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank"], compact: false };
+try { UI = { ...UI, ...JSON.parse(localStorage.getItem(UI_KEY) || "{}") }; } catch (e) { /* first time */ }
+
+function applyUI() {
+  const t = THEMES[UI.theme] || THEMES.gold, r = document.documentElement.style;
+  r.setProperty("--accent", t[1]);
+  r.setProperty("--gold", `linear-gradient(135deg, ${t[2]} 100%)`);
+  r.setProperty("--line", `rgba(${t[3]}, .38)`);
+  r.setProperty("--gold-soft", `rgba(${t[3]}, .14)`);
+  r.setProperty("--glow", `rgba(${t[3]}, .35)`);
+  document.body.classList.toggle("calm", UI.motion === "off");
+  document.body.classList.toggle("soft-motion", UI.motion === "soft");
+  document.body.classList.toggle("compact", !!UI.compact);
+  app.style.zoom = String(UI.size);
+}
+
+function setUI(key, value) {
+  UI[key] = value;
+  try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch (e) { /* private mode */ }
+  applyUI();
+  if (key === "live") liveTimer();
+}
+
+function uiBox() {
+  const pick = (key, options) => {
+    const sel = el("select", {});
+    for (const [v, label] of options) {
+      const o = el("option", { value: String(v), text: label });
+      if (String(UI[key]) === String(v)) o.selected = true;
+      sel.append(o);
+    }
+    sel.addEventListener("change", () => {
+      const v = sel.value, num = Number(v);
+      setUI(key, v === "true" ? true : v === "false" ? false : isNaN(num) || v === "" ? v : num);
+      buzz();
+    });
+    return sel;
+  };
+  const colours = el("div", { class: "swatches" }, Object.entries(THEMES).map(([id, [name, hex]]) =>
+    el("button", { class: "swatch" + (UI.theme === id ? " on" : ""), title: name, style: `background:${hex}`,
+                   onclick: () => { setUI("theme", id); buzz(); draw(); } })));
+  const tiles = el("div", { class: "chips" }, TILES.map(([id, icon, label]) => {
+    const on = UI.tiles.includes(id);
+    return el("button", { class: "chip" + (on ? " on" : ""), text: `${icon} ${label}`, onclick: () => {
+      setUI("tiles", on ? UI.tiles.filter((x) => x !== id) : [...UI.tiles, id]); buzz(); draw(); } });
+  }));
+  return section("🎨", "شكل التطبيق", `${(THEMES[UI.theme] || THEMES.gold)[0]} · ${UI.motion === "off" ? "من غير حركة" : "بحركة"}`, [
+    row("اللون", null, null), colours,
+    row("حجم الكلام", null, pick("size", [[0.9, "صغير"], [1, "عادي"], [1.1, "كبير"], [1.2, "كبير قوي"]])),
+    row("الحركات", null, pick("motion", [["on", "شغالة"], ["soft", "خفيفة"], ["off", "مقفولة"]])),
+    row("الاهتزاز مع اللمس", null, pick("buzz", [[true, "شغال"], [false, "مقفول"]])),
+    row("التحديث المباشر", "بيجيب الحالة من البرنامج متشفّرة وهو مفتوح", pick("live", [[0, "مقفول"], [2, "كل 2 دقيقة"], [5, "كل 5 دقايق"], [10, "كل 10 دقايق"]])),
+    row("يفتح على", null, pick("start", ROOTS.map(([id, icon, label]) => [id, `${icon} ${label}`]))),
+    row("كروت القلاع", null, pick("compact", [[false, "كبيرة"], [true, "صغيرة"]])),
+    row("مربعات الرئيسية", "دوس عشان تظهر أو تختفي", null), tiles,
+  ], false);
+}
+
+// ---------------------------------------------------------------- live: the castles as they are now, while it is open
+let lastFresh = Date.now();
+let liveId = 0;
+function liveTimer() {
+  clearInterval(liveId);
+  if (UI.live > 0) liveId = setInterval(() => { if (!document.hidden && relayOn()) refresh(true); }, UI.live * 60000);
+}
+document.addEventListener("visibilitychange", () => {       // back to the app after a while: fresh at once
+  if (!document.hidden && relayOn() && D && Date.now() - lastFresh > 3 * 60000) refresh(true);
+});
+
+// ---------------------------------------------------------------- the app's frame (2026-12-14: «حاسه web app اوي»)
+// a fixed bar on top (title + back), five tabs at the bottom, pages that slide in; the pages draw their own «h1»,
+// which the bar takes as its title
+const ROOTS = [["home", "🏠", "الرئيسية"], ["list", "🏰", "القلاع"], ["msgs", "📨", "الرسايل"],
+               ["season", "🎪", "الأحداث"], ["general", "⚙", "الإعدادات"]];
+const UNDER = { castle: "list", all: "home", reports: "home", turns: "home", dangers: "home", rank: "home" };   // a page's tab
+const bar = el("header", { class: "appbar" });
+const nav = el("nav", { class: "tabbar" });
+let forward = true;                                     // the slide's way
+
+function openSeason() { cur = { n: 0, name: "كل الحسابات", s: seasonBlank() }; edits = {}; }
+
+function tapTab(to) {
+  if (Object.keys(edits).length) {                      // unsaved changes: asked first
+    const ask = "فيه تعديلات ما اتحفظتش — تسيبها؟";
+    if (tg) { tg.showConfirm(ask, (ok) => { if (ok) { edits = {}; tapTab(to); } }); return; }
+    if (!confirm(ask)) return;
+  }
+  buzz();
+  edits = {};
+  if (to === "season") openSeason();
+  if (to === "msgs") only = 0;
+  back = [];
+  forward = ROOTS.findIndex((r) => r[0] === to) >= ROOTS.findIndex((r) => r[0] === (UNDER[page] || page));
+  page = to;
+  draw();
+}
+
+function buzz() {
+  if (!UI.buzz) return;
+  try {
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+    else if (navigator.vibrate) navigator.vibrate(8);
+  } catch (e) { /* no vibration here */ }
+}
+
+function frame() {
+  const h = app.querySelector("h1");
+  const title = h ? h.textContent : "";
+  if (h) {
+    const hr = h.parentNode && [...app.children].find((x) => x.tagName === "HR");
+    h.remove();
+    if (hr) hr.remove();
+  }
+  const root = !back.length;
+  const live = relayOn() ? el("span", { class: "bar-side live" + (RL.src && RL.src.readyState === 1 ? " on" : ""),
+                                         title: "متوصل بالبرنامج", text: "مباشر" }) : el("span", { class: "bar-side" });
+  bar.replaceChildren(
+    root || tg ? el("span", { class: "bar-side" }) : el("button", { class: "bar-back", text: "→", onclick: () => { buzz(); goBack(); } }),
+    el("div", { class: "bar-title", text: title }),
+    live);
+  const on = UNDER[page] || page;
+  nav.replaceChildren(...ROOTS.map(([id, icon, label]) =>
+    el("button", { class: "tab" + (id === on ? " on" : ""), "data-id": id, onclick: () => tapTab(id) },
+      el("span", { class: "tab-ic", text: icon }), el("span", { class: "tab-lbl", text: label }))));
+  if (page === "msgs") markRead();
+  badge();
+  countUp();
+  app.classList.remove("in-fwd", "in-back");
+  void app.offsetWidth;                                 // the slide again
+  app.classList.add(forward ? "in-fwd" : "in-back");
+  forward = true;
+}
+
+// numbers on the home count up from 0 (with the motion on)
+function countUp() {
+  if (UI.motion !== "on") return;
+  for (const b of app.querySelectorAll(".count")) {
+    const m = b.textContent.match(/^(\d+)((?:\/\d+)?)$/);       // «3» or «2/4», never a time
+    if (!m || +m[1] > 999) continue;
+    const end = +m[1], rest = m[2], t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 500);
+      b.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))) + rest;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+// a ripple where the finger touched
+document.addEventListener("pointerdown", (e) => {
+  const b = e.target.closest && e.target.closest("button");
+  if (!b || UI.motion === "off") return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height);
+  const w = el("span", { class: "ripple", style: `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px` });
+  b.append(w);
+  setTimeout(() => w.remove(), 500);
+});
+
+function go(to) { back.push(page); page = to; forward = true; buzz(); draw(); }
+
+// ---------------------------------------------------------------- 2026-12-14 «فيه عندك اضافات تانية؟» -> «اعملهم كلهم»
+// live countdowns: the shield and the timers count down by the second
+function cdText(at, pre) {
+  const s = Math.max(0, Math.round(at - Date.now() / 1000));
+  if (!s) return pre + "خلص";
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, two = (v) => (v < 10 ? "0" : "") + v;
+  return pre + (h ? `${h}:${two(m)}:${two(x)}` : `${m}:${two(x)}`);
+}
+function cd(at, pre) { return el("bdi", { class: "cd", "data-at": String(at), "data-pre": pre || "", text: cdText(at, pre || "") }); }
+setInterval(() => { for (const e of document.querySelectorAll(".cd")) e.textContent = cdText(+e.dataset.at, e.dataset.pre); }, 1000);
+
+// «📨» shows how many messages came since it was last opened
+const SEEN = "psy.seen";
+function sig(m) { return m ? m[1] + "|" + String(m[2]).slice(0, 40) : ""; }
+function unread() {
+  const all = (D && D.m) || [];
+  if (!all.length) return 0;
+  const seen = localStorage.getItem(SEEN);
+  if (seen == null) { localStorage.setItem(SEEN, sig(all[all.length - 1])); return 0; }
+  let i = all.length - 1;
+  while (i >= 0 && sig(all[i]) !== seen) i--;
+  return Math.min(99, all.length - 1 - i);
+}
+function markRead() { const all = (D && D.m) || []; if (all.length) localStorage.setItem(SEEN, sig(all[all.length - 1])); }
+function badge() {
+  const tabEl = nav.querySelector('[data-id="msgs"]');
+  if (!tabEl) return;
+  const old = tabEl.querySelector(".badge");
+  if (old) old.remove();
+  const k = page === "msgs" ? 0 : unread();
+  if (k) tabEl.append(el("span", { class: "badge", text: String(k) }));
+}
+
+// what a message is about (the filters of «📨» and the red line)
+const KINDS = [["all", "الكل"], ["danger", "⚠ خطر"], ["raid", "🌾 إغارة"], ["dice", "🎲 نرد"], ["camp", "⚔ حملات"], ["knight", "🏇 الفارس"]];
+const KIND_RE = { danger: /تجسس|هجوم|حشد|🔭|الشاشة الحمرا|جاي على/, raid: /إغارة|اغارة|🌾/, dice: /نرد|🎲|يخت/,
+                  camp: /حمل(ة|ات)/, knight: /الفارس|🏇/ };
+function kindOf(m) { return m && m[3] ? "danger" : Object.keys(KIND_RE).find((k) => KIND_RE[k].test(String(m[2]))) || ""; }
+
+// the red screen: a spy or an attack coming (the user's rule: tell at once, drop everything)
+let beepCtx = null;
+function beep() {
+  try {
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.45, 0.9].forEach((t) => {
+      const o = beepCtx.createOscillator(), g = beepCtx.createGain();
+      o.type = "square"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, beepCtx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.25, beepCtx.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, beepCtx.currentTime + t + 0.35);
+      o.connect(g).connect(beepCtx.destination);
+      o.start(beepCtx.currentTime + t); o.stop(beepCtx.currentTime + t + 0.4);
+    });
+  } catch (e) { /* no sound here */ }
+}
+function dangerScreen(text, rows) {
+  const old = document.getElementById("danger");
+  if (old) old.remove();
+  const box = el("div", { class: "danger-screen", id: "danger" },
+    el("div", { class: "danger-ic", text: "⚠" }),
+    el("div", { class: "danger-title", text: "خطر!" }),
+    el("div", { class: "danger-text", text }),
+    el("div", { class: "grid" }, (rows || []).flat().map(([label, data]) =>
+      el("button", { class: "cmd", text: label, onclick: () => { box.remove(); talk(data, null); } }))),
+    el("button", { class: "big soft", text: "✓ شفته", onclick: () => box.remove() }));
+  document.body.append(box);
+  beep();
+  try { if (navigator.vibrate) navigator.vibrate([700, 250, 700, 250, 1200]); } catch (e) { /* none */ }
+}
+
+function confirmAsk(q) {
+  return new Promise((done) => { if (tg) tg.showConfirm(q, (ok) => done(!!ok)); else done(confirm(q)); });
+}
+
+// the home's chart: what came in each of the last 7 days (raids and campaigns), newest on the left (right to left)
+function chart(g7) {
+  const NS = "http://www.w3.org/2000/svg", W = 340, H = 150, top = 22, base = 122;
+  const svgEl = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const max = Math.max(1, ...g7.map(([, a, b]) => a + b));
+  const slot = W / g7.length, bw = Math.min(26, slot * 0.55);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart-svg", role: "img", "aria-label": "المحصّل آخر 7 أيام" });
+  const tip = el("div", { class: "chart-tip", text: "دوس على أي يوم تشوف أرقامه" });
+  const bar = (x, y0, h, fill, roundTop) => {           // rounded only at the data end
+    if (h <= 0) return null;
+    const r = Math.min(4, h, bw / 2), y = y0 - h;
+    const d = roundTop
+      ? `M${x},${y0} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${y0} Z`
+      : `M${x},${y0} V${y} H${x + bw} V${y0} Z`;
+    return svgEl("path", { d, fill });
+  };
+  svg.append(svgEl("line", { x1: 0, x2: W, y1: base, y2: base, class: "chart-base" }));
+  const best = g7.reduce((bi, d, i) => (d[1] + d[2] > g7[bi][1] + g7[bi][2] ? i : bi), 0);
+  g7.forEach(([day, raid, camp], i) => {
+    const x = W - (i + 1) * slot + (slot - bw) / 2;    // the oldest on the right
+    const scale = (base - top) / max, hr = raid * scale, hc = camp * scale;
+    const g = svgEl("g", { class: "chart-col" });
+    const b1 = bar(x, base, hr, "var(--accent)", !hc);
+    const b2 = bar(x, base - hr - (hr && hc ? 2 : 0), hc, "#5aa9ff", true);   // a 2px gap between the two
+    if (b1) g.append(b1);
+    if (b2) g.append(b2);
+    if (i === g7.length - 1 || i === best) {          // the numbers on today and the best day only
+      g.append(svgEl("text", { x: x + bw / 2, y: base - hr - hc - 6, class: "chart-val", "text-anchor": "middle" },
+                     `${Math.round(raid + camp)}M`));
+    }
+    g.append(svgEl("text", { x: x + bw / 2, y: base + 16, class: "chart-day", "text-anchor": "middle" }, day));
+    g.append(svgEl("rect", { x: W - (i + 1) * slot, y: 0, width: slot, height: H, fill: "transparent" }));   // a big target
+    g.addEventListener("click", () => {
+      for (const c of svg.querySelectorAll(".chart-col")) c.classList.toggle("dim", c !== g);
+      tip.textContent = `${day}: 🌾 الإغارة ${raid}M · ⚔ الحملات ${camp}M · المجموع ${Math.round((raid + camp) * 10) / 10}M`;
+      buzz();
+    });
+    svg.append(g);
+  });
+  const week = g7.reduce((t, [, a, b]) => t + a + b, 0);
+  return el("div", { class: "chart" },
+    el("div", { class: "chart-head" }, el("b", { text: "📦 المحصّل آخر 7 أيام" }), el("span", { text: `${Math.round(week)}M خشب + قمح` })),
+    el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--accent)" }), "الإغارة"),
+                                   el("span", {}, el("i", { style: "background:#5aa9ff" }), "الحملات")),
+    svg, tip);
+}
+
+// ---------------------------------------------------------------- 2026-12-14 (2): «اعملهم» + «تحسن الشكل وتسهل التعامل وتقلل الاخطاء»
+// «⏭ الجاي»: the next timers of every castle in one list, counting down
+function upcoming() {
+  const now = Date.now() / 1000, items = [];
+  for (const c of D.a) {
+    for (const [what, , at] of (c.st && c.st.timers) || []) if (at && at > now) items.push([at, what, c]);
+    if (!(c.st && c.st.timers && c.st.timers.length) && c.sh_at > now) items.push([c.sh_at, "🛡 الدرع بيخلص", c]);
+  }
+  if (!items.length) return [];
+  items.sort((a, b) => a[0] - b[0]);
+  return [el("div", { class: "chart" },
+    el("div", { class: "chart-head" }, el("b", { text: "⏭ الجاي" }), el("span", { text: "أقرب المواعيد في كل القلاع" })),
+    ...items.slice(0, 4).map(([at, what, c]) => el("div", { class: "next", onclick: () => { cur = c; tab = "stats"; edits = {}; go("castle"); } },
+      el("span", { class: "next-what" }, el("b", { text: c.name }), " · ", what), cd(at, ""))))];
+}
+
+// the app not answering / no internet: said on top instead of the buttons failing one by one
+let lastHeard = 0, lastFail = 0;
+function banners() {
+  const out = [];
+  if (!navigator.onLine) out.push(el("div", { class: "banner", text: "📵 مفيش نت على الموبايل — بتشوف آخر بيانات اتحفظت." }));
+  else if (relayOn() && lastFail > lastHeard) {
+    const mins = lastHeard ? Math.round((Date.now() - lastHeard) / 60000) : 0;
+    out.push(el("div", { class: "banner", onclick: () => refresh(false) },
+      `⚠ البرنامج مش بيرد${mins ? ` من ${mins} دقيقة` : ""} — ممكن الكمبيوتر مقفول أو النت فاصل عنده. `, el("u", { text: "جرّب تاني" })));
+  }
+  return out;
+}
+window.addEventListener("online", () => { if (D && page === "home") draw(); });
+window.addEventListener("offline", () => { if (D && page === "home") draw(); });
+
+// «⭐ المفضلة»: hold a command's button half a second to pin it on the home (this phone only)
+const FAV = "psy.fav";
+function favs() { try { return JSON.parse(localStorage.getItem(FAV) || "[]"); } catch (e) { return []; } }
+function toggleFav(label, code, ask) {
+  let f = favs();
+  const had = f.some((x) => x[1] === code);
+  f = had ? f.filter((x) => x[1] !== code) : [...f, [label, code, ask || ""]].slice(-12);
+  localStorage.setItem(FAV, JSON.stringify(f));
+  buzz();
+  toast(had ? "اتشال من المفضلة" : "⭐ اتضاف للمفضلة في الرئيسية");
+}
+function favBox() {
+  const f = favs();
+  if (!f.length) return [];
+  return [el("div", { class: "group", text: "⭐ المفضلة" }), el("div", { class: "grid" }, f.map(([label, code, ask]) =>
+    holdable(el("button", { class: "cmd", text: label, onclick: () => run(code, ask || null) }), label, code, ask)))];
+}
+function holdable(btn, label, code, ask) {
+  let t = 0;
+  const stop = () => clearTimeout(t);
+  btn.addEventListener("pointerdown", () => { t = setTimeout(() => { btn.dataset.held = "1"; toggleFav(label, code, ask); if (page === "home") draw(); }, 550); });
+  btn.addEventListener("pointerup", stop);
+  btn.addEventListener("pointerleave", stop);
+  btn.addEventListener("click", (e) => { if (btn.dataset.held) { delete btn.dataset.held; e.stopImmediatePropagation(); } }, true);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  return btn;
+}
+
+// «🛡 سجل الخطر»
+function dangers() {
+  app.append(el("h1", { text: "🛡 سجل الخطر" }), el("hr"));
+  const names = {};
+  for (const c of D.a) names[c.n] = c.name;
+  const rows = D.dl || [];
+  if (!rows.length) app.append(el("p", { class: "note", text: "✅ مفيش تجسس ولا هجوم في آخر 7 أيام." }));
+  const per = {};
+  for (const [n] of rows) per[n] = (per[n] || 0) + 1;
+  if (rows.length) {
+    app.append(el("div", { class: "kpis" }, el("div", { class: "kpi" }, el("b", { text: String(rows.length) }), el("small", { text: "مرة في 7 أيام" })),
+      ...Object.entries(per).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, k]) =>
+        el("div", { class: "kpi" }, el("b", { text: String(k) }), el("small", { text: names[n] || `#${n}` })))));
+  }
+  for (const [n, at, text] of rows) {
+    app.append(el("div", { class: "msg red" },
+      el("div", { class: "msg-head" }, el("span", { text: n ? `#${n} ${names[n] || ""}` : "البرنامج" }), el("span", { text: at })),
+      el("div", { class: "msg-text", text })));
+  }
+}
+
+// «🏆 مقارنة القلاع»: what each brought in the last 24 hours (wood + wheat)
+function rank() {
+  app.append(el("h1", { text: "🏆 مقارنة القلاع" }), el("hr"),
+    el("p", { class: "sub", text: "خشب + قمح في آخر 24 ساعة (الإغارة والحملات)" }));
+  const rows = D.a.map((c) => [c, c.g24 || 0]).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  if (D.slim || !rows.some((r) => r[1])) app.append(el("p", { class: "note", text: "مفيش أرقام لسه في آخر 24 ساعة." }));
+  rows.forEach(([c, v], i) => {
+    app.append(el("div", { class: "rank", onclick: () => { cur = c; tab = "stats"; edits = {}; go("castle"); } },
+      el("span", { class: "rank-n", text: i < 3 && v ? ["🥇", "🥈", "🥉"][i] : String(i + 1) }),
+      el("div", { class: "rank-body" },
+        el("div", { class: "rank-top" }, el("b", { text: c.name }), el("bdi", { text: `${v}M` })),
+        el("div", { class: "rank-bar" }, el("i", { style: `width:${Math.round(v / max * 100)}%` })))));
+  });
+}
+
+// the bell's choices (sent to the app: it decides who rings)
+const BELL_KINDS = [["shield", "🛡 الدرع قبل ما يخلص بنص ساعة"], ["kick", "🔑 طرد / دخول لوحده"], ["hang", "🧊 البرنامج أو اللعبة وقفت"],
+                    ["ask", "❓ سؤال مستنيك"]];
+function bellChoices() {
+  if (!relayOn() || !D.vk || tg) return null;
+  const b = D.bell || { k: [], q: null }, want = new Set(b.k);
+  const hours = (v) => { const sel = el("select", {}); for (let h = 0; h < 24; h++) { const o = el("option", { value: String(h), text: `${h % 12 || 12} ${h < 12 ? "ص" : "م"}` }); if (h === v) o.selected = true; sel.append(o); } return sel; };
+  const quietOn = el("input", { type: "checkbox" });
+  quietOn.checked = !!b.q;
+  const from = hours(b.q ? b.q[0] : 2), to = hours(b.q ? b.q[1] : 8);
+  const boxes = BELL_KINDS.map(([id, label]) => {
+    const x = el("input", { type: "checkbox", value: id });
+    x.checked = want.has(id);
+    return el("label", { class: "check" }, x, label);
+  });
+  return section("🔔", "الجرس يرن لإيه", "الخطر دايمًا" + (b.k.length ? ` + ${b.k.length}` : ""), [
+    el("p", { class: "note", text: "⚠ الخطر (تجسس / هجوم) بيرن دايمًا، حتى في ساعات الهدوء." }),
+    ...boxes,
+    el("label", { class: "check" }, quietOn, "🌙 ساعات هدوء (مفيش رنّة غير للخطر)"),
+    el("div", { class: "row2" }, el("span", { text: "من" }), from, el("span", { text: "لحد" }), to),
+    el("button", { class: "big", text: "💾 احفظ اختيارات الجرس", onclick: () => {
+      const k = boxes.map((l) => l.firstChild).filter((x) => x.checked).map((x) => x.value).join(",");
+      talk(`/pagebell k=${k} q=${quietOn.checked ? `${from.value}-${to.value}` : "-"}`, null, () => refresh(true));
+    } }),
+  ], false);
+}
+
+// several castles at once (the list's «☑ اختار»)
+let picking = false;
+const picked = new Set();
+async function runMany(key, label, ask) {
+  const nums = [...picked].sort((a, b) => a - b);
+  if (!nums.length) return toast("اختار قلعة واحدة على الأقل");
+  if (!(await confirmAsk(`${label} على ${nums.length} ${nums.length > 2 && nums.length < 11 ? "قلاع" : "قلعة"}؟${ask ? "\n" + ask : ""}`))) return;
+  const body = sheet(`⏳ ${label}: 0 من ${nums.length}`);
+  const out = [];
+  for (let i = 0; i < nums.length; i++) {
+    const c = D.a.find((x) => x.n === nums[i]);
+    try {
+      const r = await relaySend(`/start x-${key}-${nums[i]}`);
+      out.push(`#${nums[i]} ${c ? c.name : ""}: ${(r.texts[0] || "تمام").split("\n")[0]}`);
+    } catch (e) {
+      out.push(`#${nums[i]}: ⚠ ما وصلش للبرنامج`);
+    }
+    body.replaceChildren(el("p", { class: "wait", text: `⏳ ${label}: ${i + 1} من ${nums.length}` }),
+                         ...out.map((t) => el("div", { class: "msg-text", text: t })));
+  }
+  body.querySelector(".wait").textContent = `✅ ${label}: خلص على ${nums.length}`;
+  picking = false; picked.clear();
+  if (page === "list") draw();
+}
+
+// the danger bell: the installed app asks the phone's push service for an address and gives it to the app
+async function bellOn() {
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return toast("⚠ لازم تسمح بالإشعارات للتطبيق ده");
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && localStorage.getItem("psy.bell") !== D.vk) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(D.vk) });
+    localStorage.setItem("psy.bell", D.vk);
+    talk("/pagepush " + JSON.stringify(sub.toJSON()), null, () => draw());
+  } catch (e) {
+    toast("⚠ الموبايل ده ما رضيش يفعّل الجرس: " + (e.message || e));
+  }
+}
+function bellBox() {
+  if (!relayOn() || !D.vk) return null;
+  if (tg) return el("p", { class: "note", text: "🔔 جرس الخطر (يرن والتطبيق مقفول) بيتفعّل من التطبيق المتثبّت على الموبايل، مش من جوه التليجرام." });
+  if (!("PushManager" in window) || !navigator.serviceWorker) {
+    return el("p", { class: "note", text: "🔔 المتصفح ده مش بيدعم جرس الخطر. على الآيفون: ثبّت التطبيق على الشاشة الرئيسية الأول (iOS 16.4 أو أحدث)." });
+  }
+  const on = localStorage.getItem("psy.bell") === D.vk && window.Notification && Notification.permission === "granted";
+  return el("button", { class: "big " + (on ? "soft" : "bell"), text: on ? "🔔 جرس الخطر شغال — ابعت رنّة تجربة" : "🔔 فعّل جرس الخطر (يرن والتطبيق مقفول)",
+                        onclick: bellOn });
+}
 
 function draw() {
+  if (page !== "list") { const pb = document.getElementById("pickbar"); if (pb) pb.remove(); document.body.classList.remove("picking"); }
   app.replaceChildren();
-  ({ home, list, castle, msgs, all: allCmds, reports, general, season, turns })[page]();
+  ({ home, list, castle, msgs, all: allCmds, reports, general, season, turns, dangers, rank })[page]();
+  frame();
   window.scrollTo(0, 0);
   backButton();
   saveButton();
 }
 
+// the home: the castles at a glance, then what is done every day
 function home() {
+  const open = D.a.filter((c) => c.open).length;
+  const busy = D.a.filter((c) => c.job).length;
+  const stat = (num, label, to) => el("button", { class: "kpi", onclick: to },
+    el("b", { class: "count", text: String(num) }), el("small", { text: label }));
+  const goTile = { all: () => go("all"), turns: () => go("turns"), reports: () => go("reports"), list: () => tapTab("list"),
+                   msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank") };
+  const tile = (icon, label, to, cls) => el("button", { class: "tile" + (cls ? " " + cls : ""), onclick: to },
+    el("span", { class: "tile-ic", text: icon }), el("span", { text: label }));
   app.append(
     el("h1", { text: "P. S. Y. C. H. O BOT" }),
-    el("p", { class: "sub", text: `${D.a.length} قلعة · آخر تحديث ${D.at || ""}` }),
-    el("hr"),
-    el("button", { class: "big", text: "🏰 تعديل قلعة", onclick: () => go("list") }),
-    el("button", { class: "big", text: "📨 الرسايل", onclick: () => { only = 0; go("msgs"); } }),
-    el("button", { class: "big soft", text: "⚔ أوامر لكل القلاع", onclick: () => go("all") }),
-    el("button", { class: "big soft", text: "📊 الحالة والتقارير", onclick: () => go("reports") }),
-    el("button", { class: "big soft", text: "🎪 أحداث موسمية (لكل الحسابات)", onclick: () => {
-      cur = { n: 0, name: "كل الحسابات", s: seasonBlank() }; edits = {}; go("season"); } }),
-    el("button", { class: "big soft", text: "⚙ الإعدادات العامة", onclick: () => go("general") }),
+    el("div", { class: "kpis" },
+      stat(`${open}/${D.a.length}`, "نسخ مفتوحة", () => tapTab("list")),
+      stat(busy, "شغال عليها دلوقتي", () => tapTab("list")),
+      stat(D.at || "—", "آخر تحديث", relayOn() ? () => refresh(false) : null)),
+    ...banners(),
+    ...D.a.filter((c) => c.job).slice(0, 4).map((c) => el("div", { class: "now", onclick: () => { cur = c; tab = "set"; edits = {}; go("castle"); } },
+      el("span", { class: "pulse" }), el("b", { text: c.name }), el("span", { text: `· ${c.job}` }),
+      ...(c.pg ? [el("div", { class: "now-pg", text: c.pg })] : []))),
+    ...favBox(),
+    el("div", { class: "tiles" }, TILES.filter(([id]) => UI.tiles.includes(id)).map(([id, icon, label]) => tile(icon, label, goTile[id]))),
+    ...upcoming(),
+    ...(D.g7 && D.g7.some(([, a, b]) => a + b > 0) ? [chart(D.g7)] : []),
     el("button", { class: "big danger", text: "⛔ وقف الكل", onclick: () => run("x-stop", "توقّف كل حاجة شغالة دلوقتي؟") }),
     ...[relayOn() ? installBox() : null].filter(Boolean),
-    el("p", { class: "note", text: relayOn() ? "الأوامر والحفظ بيروحوا للبرنامج متشفّرين ويرد عليك هنا."
+    el("p", { class: "note", text: relayOn() ? "🔒 الأوامر والحفظ بيروحوا للبرنامج متشفّرين ويرد عليك هنا."
                                              : "كل أمر بيتبعت للبوت في الشات وهو بيرد عليك هناك." }),
   );
 }
 
+let lf = "all";
+const LFILTERS = [["all", "الكل"], ["open", "المفتوحة"], ["busy", "الشغالة"], ["closed", "المقفولة"]];
 function list() {
-  app.append(el("h1", { text: "اختر قلعة" }), el("hr"));
-  for (const c of D.a) {
-    app.append(el("div", { class: "castle", onclick: () => { cur = c; tab = "set"; edits = {}; go("castle"); } },
+  app.append(el("h1", { text: "🏰 القلاع" }), el("hr"));
+  const search = el("input", { class: "search", type: "search", placeholder: "🔍 دوّر باسم القلعة أو رقمها" });
+  app.append(el("div", { class: "chips" }, LFILTERS.map(([id, label]) =>
+      el("button", { class: "chip" + (lf === id ? " on" : ""), text: label, onclick: () => { lf = id; buzz(); draw(); } })),
+      ...(relayOn() ? [el("button", { class: "chip pick" + (picking ? " on" : ""), text: picking ? "✕ خلاص" : "☑ اختار كذا قلعة",
+                                      onclick: () => { picking = !picking; picked.clear(); buzz(); draw(); } })] : [])),
+    search);
+  search.addEventListener("input", () => {
+    const q = search.value.trim();
+    for (const card of app.querySelectorAll(".castle")) card.style.display = !q || card.dataset.key.includes(q) ? "" : "none";
+  });
+  const show = D.a.filter((c) => lf === "all" || (lf === "open" && c.open) || (lf === "busy" && c.job) || (lf === "closed" && !c.open));
+  if (!show.length) app.append(el("p", { class: "note", text: "مفيش قلاع هنا." }));
+  for (const c of show) {
+    let x0 = 0, y0 = 0, swiped = false;
+    const quick = el("div", { class: "quick" },
+      el("button", { class: "cmd", text: "▶ افتح", onclick: (e) => { e.stopPropagation(); run(`x-op-${c.n}`); } }),
+      el("button", { class: "cmd", text: "⏹ اقفل", onclick: (e) => { e.stopPropagation(); run(`x-cl-${c.n}`, `تقفل نسخة ${c.name}؟`); } }),
+      el("button", { class: "cmd", text: "⛔ وقّف", onclick: (e) => { e.stopPropagation(); run(`x-so-${c.n}`, `توقّف كل اللي شغال على ${c.name}؟`); } }));
+    const card = el("div", { class: "castle" + (picking && picked.has(c.n) ? " picked" : ""), "data-key": `${c.name} ${c.n}`,
+      onclick: () => {
+        if (swiped) { swiped = false; return; }
+        if (picking) { picked.has(c.n) ? picked.delete(c.n) : picked.add(c.n); card.classList.toggle("picked"); buzz(); pickBar(); return; }
+        cur = c; tab = "set"; edits = {}; go("castle");
+      },
+      ontouchstart: (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; },
+      ontouchend: (e) => {
+        const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+        if (!picking && Math.abs(dx) > 60 && Math.abs(dy) < 40) { swiped = true; card.classList.toggle("swiped"); buzz(); }
+      } },
       el("div", { class: "icon", text: "🏰" }),
       el("div", {},
         el("div", { class: "name", text: c.name }),
         el("div", { class: "meta", text: `#${c.n}${c.phone ? " · 📱 نسخة تليفون" : ""}` })),
       el("div", { class: "side" },
         el("div", {}, c.open ? "مفتوحة" : "مقفولة", el("span", { class: "dot" + (c.open ? " on" : "") })),
-        el("div", { text: c.left || "" }))));
+        el("div", {}, c.sh_at && c.sh_at * 1000 > Date.now() ? cd(c.sh_at, "🛡 ") : (c.left || ""))),
+      ...(c.job ? [el("div", { class: "job" }, el("span", { class: "pulse" }), `شغال: ${c.job}${c.pg ? " — " + c.pg : ""}`)] : []),
+      ...(picking ? [] : [quick]));
+    app.append(card);
   }
+  if (!picking && show.length) app.append(el("p", { class: "note", text: "💡 اسحب كارت القلعة يمين أو شمال تظهرلك أزرار سريعة." }));
+  pickBar();
+}
+
+function pickBar() {
+  const old = document.getElementById("pickbar");
+  if (old) old.remove();
+  document.body.classList.toggle("picking", picking && page === "list");    // room under the last castle
+  if (!picking || page !== "list") return;
+  const k = picked.size;
+  document.body.append(el("div", { class: "pickbar", id: "pickbar" },
+    el("div", { class: "pick-count", text: k ? `اخترت ${k}` : "دوس على القلاع اللي عايزها" }),
+    el("div", { class: "pick-btns" },
+      el("button", { class: "cmd", text: "▶ افتح", onclick: () => runMany("op", "▶ افتح") }),
+      el("button", { class: "cmd", text: "⏹ اقفل", onclick: () => runMany("cl", "⏹ اقفل") }),
+      el("button", { class: "cmd", text: "🌾 إغارة", onclick: () => runMany("rd", "🌾 إغارة") }),
+      el("button", { class: "cmd", text: "🛡 درع", onclick: () => runMany("sh", "🛡 حط درع") }),
+      el("button", { class: "cmd danger", text: "⛔ وقّف", onclick: () => runMany("so", "⛔ وقّف اللي شغال", "النسخ تفضل مفتوحة.") }))));
 }
 
 function castle() {
@@ -112,6 +647,7 @@ function castle() {
 }
 
 // ---------------------------------------------------------------- messages
+let mf = "all";
 function msgs() {
   const names = {};
   for (const c of D.a) names[c.n] = c.name;
@@ -123,11 +659,20 @@ function msgs() {
     pick.append(o);
   }
   pick.addEventListener("change", () => { only = parseInt(pick.value, 10) || 0; draw(); });
-  app.append(el("h1", { text: "📨 الرسايل" }), el("hr"), pick);
-  const rows = (D.m || []).filter(([n]) => !only || n === only).slice().reverse();     // newest on top
-  if (!rows.length) app.append(el("p", { class: "note", text: "مفيش رسايل في آخر 24 ساعة." }));
-  for (const [n, at, text] of rows) {
-    app.append(el("div", { class: "msg" },
+  const search = el("input", { class: "search", type: "search", placeholder: "🔍 دوّر في الرسايل" });
+  app.append(el("h1", { text: "📨 الرسايل" }), el("hr"), pick,
+    el("div", { class: "chips" }, KINDS.map(([id, label]) =>
+      el("button", { class: "chip" + (mf === id ? " on" : ""), text: label, onclick: () => { mf = id; buzz(); draw(); } }))),
+    search);
+  search.addEventListener("input", () => {
+    const q = search.value.trim();
+    for (const m of app.querySelectorAll(".msg")) m.style.display = !q || m.textContent.includes(q) ? "" : "none";
+  });
+  const rows = (D.m || []).filter((m) => (!only || m[0] === only) && (mf === "all" || kindOf(m) === mf)).slice().reverse();
+  if (!rows.length) app.append(el("p", { class: "note", text: mf === "all" ? "مفيش رسايل في آخر 24 ساعة." : "مفيش رسايل من النوع ده." }));
+  for (const m of rows) {
+    const [n, at, text] = m;
+    app.append(el("div", { class: "msg" + (kindOf(m) === "danger" ? " red" : "") },
       el("div", { class: "msg-head" }, el("span", { text: n ? `#${n} ${names[n] || ""}` : "البرنامج" }), el("span", { text: at })),
       el("div", { class: "msg-text", text })));
   }
@@ -212,6 +757,7 @@ function rlListen() {
     const whole = rlJoin(m.message);
     if (!whole) return;
     const obj = await rlUnpack(whole);
+    if (obj) lastHeard = Date.now();
     if (obj && obj.al) return alerts(obj.al);           // the chat's alerts, now on the page too
     const w = obj && RL.wait[obj.re];
     if (!w) return;
@@ -256,6 +802,7 @@ function daysOld(id) { return (Date.now() / 60000 - parseInt(String(id).split(".
 // fresh data from the app; the link stays the same for a week (the app sends the alerts to it), then the new one
 async function refresh(quiet) {
   if (!relayOn()) return;
+  bar.classList.add("loading");                       // a thin moving line under the top bar
   rlListen();
   const q = b64u(crypto.getRandomValues(new Uint8Array(9)));
   const body = await rlPack({ t: Date.now(), q, x: "/pagedata" });
@@ -264,9 +811,14 @@ async function refresh(quiet) {
     fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }).catch(() => done(null));
   });
   if (!got || !got.data || !Array.isArray(got.data.a)) {
+    lastFail = Date.now();
+    bar.classList.remove("loading");
     if (!quiet) toast("⚠ البرنامج ما ردش — بيعرض آخر بيانات اتحفظت عندك.");
+    if (page === "home") draw();
     return;
   }
+  bar.classList.remove("loading");
+  lastFresh = lastHeard = Date.now();
   const old = D.rl;
   D = got.data;
   if (old && daysOld(old.i) < 7 || !D.rl) D.rl = old;
@@ -288,8 +840,16 @@ function toast(text, onclick) {
 // the chat's alerts: in «📨 الرسايل», a line on top, and the phone's own notification when the app is in the back
 function alerts(items) {
   D.m = D.m || [];
-  for (const [at, text, rows] of items) {
-    D.m.push([0, at, text]);
+  for (const [at, text, rows, danger] of items) {
+    D.m.push(danger ? [0, at, text, 1] : [0, at, text]);
+    if (danger) {
+      dangerScreen(text, rows);
+      if (document.hidden && window.Notification && Notification.permission === "granted" && navigator.serviceWorker) {
+        navigator.serviceWorker.ready.then((r) => r.showNotification("⚠ خطر — P. S. Y. C. H. O", { body: text, tag: "psy-danger",
+          renotify: true, requireInteraction: true, vibrate: [700, 250, 700, 250, 1200], icon: "icon-192.png" }));
+      }
+      continue;
+    }
     if (rows && rows.length) {                           // a question with buttons (a shield, «🚚 سلّم دلوقتي»)
       const body = sheet(text);
       document.querySelector("#sheet .sheet-head span").textContent = "🔔 تنبيه";
@@ -303,7 +863,7 @@ function alerts(items) {
   }
   D.m = D.m.slice(-200);
   keep();
-  if (page === "msgs") draw();
+  if (page === "msgs") draw(); else badge();
 }
 
 function installBox() {
@@ -329,6 +889,8 @@ function installBox() {
     box.append(el("button", { class: "big soft", text: "🔔 اسمح بإشعارات الموبايل", onclick: () =>
       Notification.requestPermission().then(() => draw()) }));
   }
+  const bell = bellBox();
+  if (bell) box.append(bell);
   box.append(el("button", { class: "big soft", text: "🔄 حدّث البيانات من البرنامج", onclick: () => refresh(false) }));
   return box;
 }
@@ -345,7 +907,7 @@ function sheet(text, after) {
                 el("button", { class: "sheet-x", text: "✕", onclick: closeSheet })),
              body, el("div", { class: "pwrow" }, input, el("button", { class: "cmd", text: "إرسال", onclick: sendTyped })));
   document.body.append(box);
-  body.append(el("p", { class: "wait", text }));
+  body.append(el("p", { class: "wait" }, text, el("span", { class: "dots" }, el("i"), el("i"), el("i"))));
   return body;
 }
 
@@ -362,6 +924,7 @@ function talk(text, code, after) {
     }
     if (after) after(r.texts);
   }).catch((e) => {
+    if (e.message === "timeout") lastFail = Date.now();
     body.replaceChildren(el("div", { class: "msg-text", text: e.message === "timeout"
       ? "⚠ البرنامج ما ردش في 25 ثانية — ممكن يكون مقفول أو النت فاصل عنده."
       : "⚠ مش قادر أوصل لـ ntfy.sh من الموبايل دلوقتي." }));
@@ -373,8 +936,11 @@ function talk(text, code, after) {
 // ---------------------------------------------------------------- commands
 // a button = the encrypted relay when the link has it (stays here); else t.me/<bot>?start=<code>: the chat gets
 // «/start <code>» and the bot does the same as its own button. The password always goes the chat's way.
+let lastRun = ["", 0];
 function run(code, ask, after) {
+  if (lastRun[0] === code && Date.now() - lastRun[1] < 4000) return toast("⏳ اتبعت خلاص — استنى الرد");   // a double tap
   const send = () => {
+    lastRun = [code, Date.now()];
     if (relayOn() && !code.startsWith("p-")) return talk("/start " + code, code, after);
     if (!tg) { alert("(تجربة على الكمبيوتر) هيتبعت للبوت: /start " + code); return; }
     if (!D.bot) { tg.showAlert("مش عارف اسم البوت."); return; }
@@ -382,13 +948,22 @@ function run(code, ask, after) {
     setTimeout(() => tg.close(), 400);
   };
   if (!ask) return send();
+  buzz();
   if (tg) tg.showConfirm(ask, ok => { if (ok) send(); });
   else if (confirm(ask)) send();
 }
 
+// commands that work on an open copy: a closed one asks first
+const NEEDS_OPEN = /^x-(rd|sc|dv|cp|sh|st|bd|sp|gc|ys|ks|yf)-\d+$/;
 function cmdGrid(items) {
-  return el("div", { class: "grid" }, items.map(([label, code, ask]) =>
-    el("button", { class: "cmd", text: label, onclick: () => run(code, ask) })));
+  return el("div", { class: "grid" }, items.map(([label, code, ask]) => {
+    const n = +(String(code).match(/-(\d+)$/) || [])[1];
+    const c = n && D && D.a.find((x) => x.n === n);
+    const closed = c && !c.open && NEEDS_OPEN.test(code);
+    const btn = el("button", { class: "cmd" + (closed ? " off" : ""), text: label, onclick: () =>
+      run(code, closed ? `${c.name}: النسخة مقفولة دلوقتي. تبعت «${label}» برضه؟${ask ? "\n" + ask : ""}` : ask) });
+    return holdable(btn, c && page === "castle" ? `${label} · ${c.name}` : label, code, ask);
+  }));
 }
 
 function allCmds() {
@@ -410,7 +985,7 @@ function reports() {
 }
 
 function general() {
-  app.append(el("h1", { text: "⚙ الإعدادات العامة" }), el("hr"));
+  app.append(el("h1", { text: "⚙ الإعدادات العامة" }), el("hr"), ...[bellBox(), bellChoices()].filter(Boolean), uiBox());
   const box = el("div", { class: "sec open" }, el("div", { class: "body" }));
   (D.tg || []).forEach(([word, label, on], i) => {
     const sw = el("input", { type: "checkbox" });
@@ -569,6 +1144,7 @@ function seasonBlank() {
 }
 
 function season() {
+  if (!cur || cur.n !== 0) openSeason();
   const c = cur;
   app.append(
     el("h1", { text: "🎪 أحداث موسمية" }),
@@ -852,8 +1428,9 @@ function stats(c) {
         el("b", {}, el("bdi", { text: `🪵 خشب ${wood}` }), " · ", el("bdi", { text: `🌾 قمح ${wheat}` }))))),
     block("📈 المهام (آخر 24 ساعة)", (st.tasks || []).map(([what, ran, stopped]) =>
       el("div", { class: "stat" }, el("span", { text: what }), el("b", { text: `${ran} مرة${stopped ? ` · وقف ${stopped}` : ""}` })))),
-    block("⏱ التايمرات", (st.timers || []).map(([what, when]) =>
-      el("div", { class: "stat" }, el("span", { text: what }), el("b", { text: when })))),
+    block("⏱ التايمرات", (st.timers || []).map(([what, when, at]) =>
+      el("div", { class: "stat" }, el("span", { text: what }),
+        at ? el("b", {}, String(when).split(" (")[0], " · ", cd(at, "بعد ")) : el("b", { text: when })))),
     el("p", { class: "note", text: `دي أرقام لحظة ما فتحت الصفحة (${D.at || ""}).` }),
   );
 }
@@ -862,6 +1439,7 @@ function stats(c) {
 function goBack() {
   if (page === "castle" || page === "season") edits = {};
   page = back.pop() || "home";
+  forward = false;
   draw();
 }
 
@@ -901,7 +1479,17 @@ function toStart(n, ch) {
   return parts.join("-");
 }
 
+const KEY_NAMES = { phone: "نسخة تليفون", shield: "مدة الدرع", free: "إغارة بدون حلف", min: "أقل حمولة", every: "كل كام دقيقة",
+                    keep: "الاحتياطي", mute: "كتم التنبيهات", dice: "النرد اليومي", camp: "الحملات اليومية", jobs: "التخصص",
+                    form: "التشكيلة", alt: "التبديل", levels: "لحد مستوى", diff: "الصعوبة", energy: "الطاقة", boosts: "المعززات" };
+function showVal(v) { return v === true ? "شغال" : v === false ? "مقفول" : v == null || v === "" ? "زي العام" : String(v); }
 function save() {
+  const lines = Object.entries(edits).map(([k, v]) =>
+    `• ${KEY_NAMES[k] || k}: ${k === "shield" && D.kinds && D.kinds[v] ? D.kinds[v] : showVal(v)}`);
+  const who = cur.n === 0 ? "كل الحسابات" : cur.name;
+  confirmAsk(`هيتحفظ على ${who}:\n${lines.join("\n")}`).then((ok) => { if (ok) saveNow(); });
+}
+function saveNow() {
   const out = JSON.stringify({ v: 1, n: cur.n, ch: edits });
   const code = toStart(cur.n, edits);
   if (relayOn() && code.length <= 64) {  // saved in place: the page stays, the castle shows the new values
@@ -941,6 +1529,32 @@ if (tg) {
 }
 saveBtn.addEventListener("click", save);
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.installPrompt = e; });
+document.body.prepend(bar);
+document.body.append(nav);
+applyUI();
+liveTimer();
+setInterval(() => {                                     // «مباشر»: lit while the encrypted line is open
+  const dot = bar.querySelector(".live");
+  if (dot) dot.classList.toggle("on", !!(RL.src && RL.src.readyState === 1));
+}, 3000);
+(() => {                                               // «اسحب لتحت عشان تحدّث»
+  let y0 = null;
+  const pull = el("div", { class: "pull", text: "↓ اسحب عشان تحدّث" });
+  document.body.append(pull);
+  addEventListener("touchstart", (e) => { y0 = window.scrollY <= 0 && !document.getElementById("sheet") ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (y0 == null || !D || !relayOn()) return;
+    const dy = e.touches[0].clientY - y0;
+    pull.classList.toggle("show", dy > 30);
+    pull.textContent = dy > 90 ? "↻ سيب عشان تحدّث" : "↓ اسحب عشان تحدّث";
+  }, { passive: true });
+  addEventListener("touchend", (e) => {
+    const dy = y0 == null ? 0 : e.changedTouches[0].clientY - y0;
+    pull.classList.remove("show");
+    if (y0 != null && dy > 90 && D && relayOn()) refresh(false);
+    y0 = null;
+  });
+})();
 if (!tg && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
 readHash().then(d => {
   const old = kept();
@@ -948,7 +1562,14 @@ readHash().then(d => {
   if (d && d.rl && old && old.rl && daysOld(old.rl.i) < 7) D.rl = old.rl;   // the app's alerts know this one
   if (D) {
     keep();
+    if (UI.start !== "home" && ROOTS.some((r) => r[0] === UI.start)) {
+      if (UI.start === "season") openSeason();
+      page = UI.start;
+    }
+    const want = new URLSearchParams(location.search).get("go");     // a long press on the icon (manifest shortcuts)
+    if (want && ROOTS.some((r) => r[0] === want)) { if (want === "season") openSeason(); page = want; }
     draw();
+    if (want === "stop") setTimeout(() => run("x-stop", "توقّف كل حاجة شغالة دلوقتي؟"), 300);
     if (relayOn()) {
       if (!d) refresh(true);                         // the phone app: the castles as they are now
       else rlPack({ t: Date.now(), q: b64u(crypto.getRandomValues(new Uint8Array(9))), x: "/pagehello" })
