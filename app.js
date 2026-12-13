@@ -225,17 +225,40 @@ function saveButton() {
   }
 }
 
+// The same code as remote/mini_app.py to_start: «s<n>-<key><value>...» (letters, digits, «-»; 64 at most)
+function toStart(n, ch) {
+  const parts = ["s" + n];
+  const shield = { "": "n", "8h": "a", "24h": "b", "3d": "c" };
+  const mute = { "0": "0", "1": "1", "3": "3", "-1": "f" };
+  const num = { min: "i", every: "e", keep: "k" };
+  for (const [k, v] of Object.entries(ch)) {
+    if (k === "phone" || k === "dice" || k === "camp") parts.push(k[0] + (v ? "1" : "0"));
+    else if (k === "shield") parts.push("h" + shield[v]);
+    else if (k === "free") parts.push("f" + (v == null ? "n" : (v ? "1" : "0")));
+    else if (k in num) parts.push(num[k] + (v == null ? "n" : String(v)));
+    else if (k === "mute") parts.push("m" + mute[String(v)]);
+  }
+  return parts.join("-");
+}
+
 function save() {
   const out = JSON.stringify({ v: 1, n: cur.n, ch: edits });
-  if (tg) {
-    try {
-      tg.sendData(out);                   // Telegram closes the page and the bot gets the changes
-    } catch (e) {
-      tg.showAlert("الحفظ بيشتغل لما تفتح الصفحة من زرار «🛠 تعديل قلعة» اللي تحت خانة الكتابة.");
-    }
-  } else {
-    alert("(تجربة على الكمبيوتر) ده اللي هيتبعت للبوت:\n" + out);
+  if (!tg) {
+    alert("(تجربة على الكمبيوتر) ده اللي هيتبعت للبوت:\n" + out + "\n" + toStart(cur.n, edits));
+    return;
   }
+  if (!tg.initData) {                    // opened from the keyboard button: Telegram hands it to the bot
+    tg.sendData(out);
+    return;
+  }
+  // opened from «CMD»: sendData is not allowed there, so the chat gets «/start <code>» (remote/mini_app.py)
+  const code = toStart(cur.n, edits);
+  if (code.length > 64 || !D.bot) {
+    tg.showAlert(code.length > 64 ? "التعديلات كتير مرة واحدة — احفظ نصهم الأول." : "مش عارف اسم البوت.");
+    return;
+  }
+  tg.openTelegramLink("https://t.me/" + D.bot + "?start=" + code);
+  setTimeout(() => tg.close(), 400);
 }
 
 // ---------------------------------------------------------------- start
