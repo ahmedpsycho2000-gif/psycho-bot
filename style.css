@@ -60,6 +60,10 @@ select, .num { background: #000; color: var(--text); border: 1px solid var(--lin
 .changed { outline: 2px solid var(--accent); }
 .stat { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
 .stat b { font-weight: 700; color: var(--accent); }
+/* «💰 الموارد والحقيبة»: the name and its age on one line, the long value under it (no squeezed wrapping) */
+.stat.res { flex-direction: column; gap: 3px; }
+.stat.res .top { display: flex; justify-content: space-between; }
+.stat.res small { color: var(--hint); font-size: 12px; }
 .note { color: var(--hint); font-size: 13px; text-align: center; margin-top: 18px; }
 .save { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 528px; margin: 0 auto; border: 0; border-radius: 12px;
         padding: 16px; font: inherit; font-size: 18px; font-weight: 800; background: var(--gold); color: var(--accent-text); cursor: pointer;
