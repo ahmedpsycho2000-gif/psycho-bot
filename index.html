@@ -7,6 +7,12 @@
 <!-- Telegram's own script for pages opened inside Telegram (theme, back button, the «حفظ» button, sendData) -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="style.css">
+<!-- installed on the phone as an app (2026-12-14): its name, icon and colours; nothing of the castles is in here -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 <!-- This page holds NO data of anybody: the bot puts the castles in the link's «#» part, which the browser never

@@ -13,7 +13,7 @@ let D = null;            // what the bot sent
 let page = "home";       // home | list | castle | msgs | all | reports | general | season | turns
 let back = [];           // the pages to go back to
 let cur = null;          // the castle open now
-let tab = "set";         // set | stats
+let tab = "set";         // set | ev (the seasonal events) | stats
 let only = 0;            // «📨 الرسايل»: 0 = all castles, else one castle's number
 let edits = {};          // key -> new value, for the castle open now
 
@@ -75,7 +75,9 @@ function home() {
       cur = { n: 0, name: "كل الحسابات", s: seasonBlank() }; edits = {}; go("season"); } }),
     el("button", { class: "big soft", text: "⚙ الإعدادات العامة", onclick: () => go("general") }),
     el("button", { class: "big danger", text: "⛔ وقف الكل", onclick: () => run("x-stop", "توقّف كل حاجة شغالة دلوقتي؟") }),
-    el("p", { class: "note", text: "كل أمر بيتبعت للبوت في الشات وهو بيرد عليك هناك." }),
+    ...[relayOn() ? installBox() : null].filter(Boolean),
+    el("p", { class: "note", text: relayOn() ? "الأوامر والحفظ بيروحوا للبرنامج متشفّرين ويرد عليك هنا."
+                                             : "كل أمر بيتبعت للبوت في الشات وهو بيرد عليك هناك." }),
   );
 }
 
@@ -102,10 +104,11 @@ function castle() {
     // right to left: the first is on the right (the user, 2026-12-13: settings right, stats left)
     el("div", { class: "tabs" },
       el("button", { class: tab === "set" ? "on" : "", text: "الإعدادات", onclick: () => { tab = "set"; draw(); } }),
+      el("button", { class: tab === "ev" ? "on" : "", text: "🎪 الأحداث", onclick: () => { tab = "ev"; draw(); } }),
       el("button", { class: tab === "stats" ? "on" : "", text: "الإحصائيات", onclick: () => { tab = "stats"; draw(); } })),
     el("button", { class: "big soft small", text: "📨 رسايل القلعة دي", onclick: () => { only = c.n; go("msgs"); } }),
   );
-  if (tab === "set") settings(c); else stats(c);
+  if (tab === "set") settings(c); else if (tab === "ev") events(c); else stats(c);
 }
 
 // ---------------------------------------------------------------- messages
@@ -131,10 +134,248 @@ function msgs() {
   app.append(el("p", { class: "note", text: `دي رسايل لحظة ما فتحت الصفحة (${D.at || ""}). آخر الرسايل كاملة في الشات.` }));
 }
 
+// ---------------------------------------------------------------- the encrypted relay (remote/relay.py)
+// The user 2026-12-13: «اتعامل مع الmini app من غير ما يضطر يبعت للتليجرام سطر». The command goes to the app through
+// ntfy.sh, AES-GCM encrypted with the key in this link's «#» (never on GitHub); the answer comes back here.
+const RL = { key: null, keyId: "", src: null, wait: {}, parts: {}, since: Math.floor(Date.now() / 1000) - 5 };
+const NTFY = "https://ntfy.sh";
+
+function relayOn() { return !!(D && D.rl && window.crypto && crypto.subtle && window.EventSource); }
+
+function unb64u(s) {
+  let b = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (b.length % 4) b += "=";
+  return Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+}
+
+function b64u(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function squeeze(bytes, how) {
+  const s = new Blob([bytes]).stream().pipeThrough(how === "in" ? new DecompressionStream("deflate-raw")
+                                                                  : new CompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+async function rlKey() {
+  if (!RL.key || RL.keyId !== D.rl.i) {
+    RL.key = await crypto.subtle.importKey("raw", unb64u(D.rl.k), "AES-GCM", false, ["encrypt", "decrypt"]);
+    RL.keyId = D.rl.i;
+  }
+  return RL.key;
+}
+
+async function rlPack(obj) {
+  let plain = new TextEncoder().encode(JSON.stringify(obj));
+  const z = typeof CompressionStream !== "undefined";
+  if (z) plain = await squeeze(plain, "out");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ad = new TextEncoder().encode(D.rl.i);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ad }, await rlKey(), plain));
+  return JSON.stringify({ v: 1, i: D.rl.i, n: b64u(iv), c: b64u(sealed), z: z ? 1 : 0 });
+}
+
+async function rlUnpack(body) {
+  try {
+    const env = JSON.parse(body);
+    if (!env || env.v !== 1 || env.i !== D.rl.i) return null;
+    const ad = new TextEncoder().encode(env.i);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(env.n), additionalData: ad }, await rlKey(), unb64u(env.c));
+    return JSON.parse(new TextDecoder().decode(await squeeze(new Uint8Array(plain), "in")));
+  } catch (e) {
+    return null;                                     // not ours, or changed on the way
+  }
+}
+
+// a big answer (the castles' data) comes in parts: put back together, then opened as one
+function rlJoin(body) {
+  let env;
+  try { env = JSON.parse(body); } catch (e) { return body; }
+  if (!env || env.of == null) return body;
+  const got = RL.parts[env.re] = RL.parts[env.re] || [];
+  got[env.p] = env.c;
+  if (got.filter((x) => x != null).length < env.of) return null;
+  delete RL.parts[env.re];
+  return JSON.stringify({ v: 1, i: env.i, n: env.n, c: got.join(""), re: env.re });
+}
+
+function rlListen() {
+  if (RL.src) return;
+  RL.src = new EventSource(`${NTFY}/${D.rl.to}/sse?since=${RL.since}`);
+  RL.src.onmessage = async (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.event !== "message" || !m.message) return;
+    const whole = rlJoin(m.message);
+    if (!whole) return;
+    const obj = await rlUnpack(whole);
+    if (obj && obj.al) return alerts(obj.al);           // the chat's alerts, now on the page too
+    const w = obj && RL.wait[obj.re];
+    if (!w) return;
+    if (obj.data) { delete RL.wait[obj.re]; clearTimeout(w.timer); return w.done(obj); }
+    w.texts.push(...(obj.texts || []));
+    if (obj.inline) w.inline = obj.inline;
+    if (!obj.more) { delete RL.wait[obj.re]; clearTimeout(w.timer); w.done({ texts: w.texts, inline: w.inline }); }
+  };
+}
+
+// one command / answer -> the app; resolves with {texts, inline}, rejects after 25 s without an answer
+async function relaySend(text) {
+  rlListen();
+  const q = b64u(crypto.getRandomValues(new Uint8Array(9)));
+  const body = await rlPack({ t: Date.now(), q, x: text });
+  return new Promise((done, fail) => {
+    RL.wait[q] = { texts: [], inline: null, done, timer: setTimeout(() => { delete RL.wait[q]; fail(new Error("timeout")); }, 25000) };
+    fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }).catch(() => {
+      clearTimeout(RL.wait[q].timer); delete RL.wait[q]; fail(new Error("net"));
+    });
+  });
+}
+
+// ---------------------------------------------------------------- the phone app (2026-12-14)
+// «اعملي الـ mini app زي ابلكيشن علي التلفون … ويعرض اشعارات التليجرام»: the page is installed from the browser
+// («Add to Home screen»); it keeps the last castles and its link (with the key) in this phone's own storage only,
+// and asks the app for fresh data through the same encrypted relay when it opens.
+const KEEP = "psy.data";
+const standalone = !tg && !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches || navigator.standalone);
+
+function keep() {
+  try { if (D && D.rl) localStorage.setItem(KEEP, JSON.stringify(D)); } catch (e) { /* private mode */ }
+}
+
+function kept() {
+  try { const d = JSON.parse(localStorage.getItem(KEEP) || "null"); return d && d.v === 1 && d.rl ? d : null; }
+  catch (e) { return null; }
+}
+
+function daysOld(id) { return (Date.now() / 60000 - parseInt(String(id).split(".")[0], 36)) / 1440; }
+
+// fresh data from the app; the link stays the same for a week (the app sends the alerts to it), then the new one
+async function refresh(quiet) {
+  if (!relayOn()) return;
+  rlListen();
+  const q = b64u(crypto.getRandomValues(new Uint8Array(9)));
+  const body = await rlPack({ t: Date.now(), q, x: "/pagedata" });
+  const got = await new Promise((done) => {
+    RL.wait[q] = { texts: [], inline: null, done, timer: setTimeout(() => { delete RL.wait[q]; done(null); }, 30000) };
+    fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }).catch(() => done(null));
+  });
+  if (!got || !got.data || !Array.isArray(got.data.a)) {
+    if (!quiet) toast("⚠ البرنامج ما ردش — بيعرض آخر بيانات اتحفظت عندك.");
+    return;
+  }
+  const old = D.rl;
+  D = got.data;
+  if (old && daysOld(old.i) < 7 || !D.rl) D.rl = old;
+  keep();
+  if (page !== "castle" || !Object.keys(edits).length) {
+    if (cur) cur = D.a.find((c) => c.n === cur.n) || cur;
+    draw();
+  }
+  if (!quiet) toast("✔ اتحدّثت");
+}
+
+function toast(text, onclick) {
+  const t = el("div", { class: "toast", text });
+  if (onclick) t.addEventListener("click", () => { t.remove(); onclick(); });
+  document.body.append(t);
+  setTimeout(() => t.remove(), onclick ? 12000 : 3500);
+}
+
+// the chat's alerts: in «📨 الرسايل», a line on top, and the phone's own notification when the app is in the back
+function alerts(items) {
+  D.m = D.m || [];
+  for (const [at, text, rows] of items) {
+    D.m.push([0, at, text]);
+    if (rows && rows.length) {                           // a question with buttons (a shield, «🚚 سلّم دلوقتي»)
+      const body = sheet(text);
+      document.querySelector("#sheet .sheet-head span").textContent = "🔔 تنبيه";
+      body.replaceChildren(el("div", { class: "msg-text", text }),
+        el("div", { class: "grid" }, rows.flat().map(([label, data]) =>
+          el("button", { class: "cmd", text: label, onclick: () => talk(data, null) }))));
+    } else toast("🔔 " + text.split("\n")[0], () => { only = 0; go("msgs"); });
+    if (document.hidden && window.Notification && Notification.permission === "granted" && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then((r) => r.showNotification("P. S. Y. C. H. O BOT", { body: text, tag: at + text.slice(0, 20) }));
+    }
+  }
+  D.m = D.m.slice(-200);
+  keep();
+  if (page === "msgs") draw();
+}
+
+function installBox() {
+  if (tg) {
+    // the same link (castles + the key in «#», never sent to GitHub) opened in the phone's browser, to install it
+    const part = location.hash.slice(1).split("&").find((x) => x.startsWith("d=") || x.startsWith("z="));
+    if (!part || !D.rl) return null;
+    return el("button", { class: "big soft", text: "📲 ثبّته كتطبيق على الموبايل", onclick: () => {
+      tg.showConfirm("هيفتح في متصفح الموبايل: من قايمة المتصفح اختار «Add to Home screen» / «تثبيت التطبيق». "
+                     + "الرابط فيه مفتاح التشفير بتاعك — ماتبعتوش لحد.", (ok) => {
+        if (ok) tg.openLink(location.origin + location.pathname + "#" + part);
+      });
+    } });
+  }
+  const box = el("div", {});
+  if (!standalone) {
+    box.append(el("button", { class: "big soft", text: "📲 ثبّته كتطبيق", onclick: () => {
+      if (window.installPrompt) { window.installPrompt.prompt(); window.installPrompt = null; }
+      else alert("من قايمة المتصفح (⋮ أو مشاركة) اختار «Add to Home screen» / «إضافة إلى الشاشة الرئيسية».");
+    } }));
+  }
+  if (window.Notification && Notification.permission === "default") {
+    box.append(el("button", { class: "big soft", text: "🔔 اسمح بإشعارات الموبايل", onclick: () =>
+      Notification.requestPermission().then(() => draw()) }));
+  }
+  box.append(el("button", { class: "big soft", text: "🔄 حدّث البيانات من البرنامج", onclick: () => refresh(false) }));
+  return box;
+}
+
+// the bot's answer shown here (its buttons work here too, and a typed answer for the bot's questions)
+function sheet(text, after) {
+  closeSheet();
+  const box = el("div", { class: "sheet", id: "sheet" });
+  const body = el("div", {});
+  const input = el("input", { class: "pw", placeholder: "اكتب ردك للبوت هنا", style: "direction:rtl" });
+  const sendTyped = () => { const v = input.value.trim(); if (v) { input.value = ""; talk(v, null, after); } };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendTyped(); });
+  box.append(el("div", { class: "sheet-head" }, el("span", { text: "🤖 رد البوت" }),
+                el("button", { class: "sheet-x", text: "✕", onclick: closeSheet })),
+             body, el("div", { class: "pwrow" }, input, el("button", { class: "cmd", text: "إرسال", onclick: sendTyped })));
+  document.body.append(box);
+  body.append(el("p", { class: "wait", text }));
+  return body;
+}
+
+function closeSheet() { const s = document.getElementById("sheet"); if (s) s.remove(); }
+
+// send one text to the app and show what it says; after(texts) runs when it answered
+function talk(text, code, after) {
+  const body = sheet("⏳ بيتبعت للبرنامج (مشفّر)...", after);
+  relaySend(text).then((r) => {
+    body.replaceChildren(...r.texts.map((t) => el("div", { class: "msg-text", text: t })));
+    if (r.inline && r.inline.length) {
+      body.append(el("div", { class: "grid" }, r.inline.flat().map(([label, data]) =>
+        el("button", { class: "cmd", text: label, onclick: () => talk(data, null, after) }))));
+    }
+    if (after) after(r.texts);
+  }).catch((e) => {
+    body.replaceChildren(el("div", { class: "msg-text", text: e.message === "timeout"
+      ? "⚠ البرنامج ما ردش في 25 ثانية — ممكن يكون مقفول أو النت فاصل عنده."
+      : "⚠ مش قادر أوصل لـ ntfy.sh من الموبايل دلوقتي." }));
+    if (code && D.bot && tg) body.append(el("button", { class: "cmd wide", text: "↗ ابعته من الشات بدل كده",
+      onclick: () => { tg.openTelegramLink("https://t.me/" + D.bot + "?start=" + code); setTimeout(() => tg.close(), 400); } }));
+  });
+}
+
 // ---------------------------------------------------------------- commands
-// a button = t.me/<bot>?start=<code>: the chat gets «/start <code>» and the bot does the same as its own button
-function run(code, ask) {
+// a button = the encrypted relay when the link has it (stays here); else t.me/<bot>?start=<code>: the chat gets
+// «/start <code>» and the bot does the same as its own button. The password always goes the chat's way.
+function run(code, ask, after) {
   const send = () => {
+    if (relayOn() && !code.startsWith("p-")) return talk("/start " + code, code, after);
     if (!tg) { alert("(تجربة على الكمبيوتر) هيتبعت للبوت: /start " + code); return; }
     if (!D.bot) { tg.showAlert("مش عارف اسم البوت."); return; }
     tg.openTelegramLink("https://t.me/" + D.bot + "?start=" + code);
@@ -177,7 +418,9 @@ function general() {
     sw.addEventListener("change", () => {
       const want = sw.checked;
       sw.checked = !want;                                  // stays as it is until the bot says so
-      run(`x-t${i}-${want ? 1 : 0}`, `${want ? "تشغّل" : "تقفل"}: ${label}؟`);
+      run(`x-t${i}-${want ? 1 : 0}`, `${want ? "تشغّل" : "تقفل"}: ${label}؟`, (texts) => {
+        if (!texts.some((t) => t.startsWith("⚠"))) { D.tg[i][2] = want; sw.checked = want; }
+      });
     });
     box.firstChild.append(row(label, null, el("label", { class: "sw" }, sw, el("span"))));
   });
@@ -335,9 +578,9 @@ function season() {
       row("النرد اليومي ومتجر لونا", null, choice(c, "dice", [[null, "— زي ما هو —"],
                                                                [true, "شغال على الكل"], [false, "مقفول على الكل"]])),
       cmdGrid([["▶▶ ابدأ على كل النسخ المفتوحة", "x-yall", "تبدأ النرد على كل النسخ المفتوحة؟"],
-               ["⏹ وقّف النرد للكل", "x-ystop"]]),
+               ["⏹ وقّف النرد للكل", "x-ystop"], ["🎲 حساب معيّن", "x-ylist"]]),
     ], true),
-    section("🏇", "شرف الفارس", "", knightRows(c, true), true),
+    section("🏇", "شرف الفارس", "", [...knightRows(c, true), cmdGrid([["🏇 ابدأ / وقّف لحساب", "x-klist"]])], true),
     el("p", { class: "note", text: "اللي تغيّره هنا بيتحط على كل الحسابات لما تدوس «طبّق»، واللي تسيبه زي ما هو كل حساب بيفضل على اختياره. وكل قلعة ليها نفس الاختيارات في صفحتها تحت «🎪 أحداث موسمية»." }),
   );
 }
@@ -396,7 +639,7 @@ function receiverBox() {
 function ownSum(c) {
   const o = c.own;
   if (!o) return "زي العام";
-  if (!o.to) return `إحداثيات: X:${o.x} Y:${o.y}`;
+  if (!o.to) return `إحداثيات: X:${o.x} Y:${o.y}` + (o.mv ? " · ينقل جنبها" : " · من مكانه");
   const r = D.a.find((a) => a.n === o.to);
   return `خاص: #${o.to} ${r ? r.name : ""}` + (o.x ? ` · X:${o.x} Y:${o.y}` : "");
 }
@@ -407,19 +650,25 @@ function ownBox(c) {
   const o = c.own || null;
   const pick = el("select", { class: "wide" });
   pick.append(el("option", { value: "-1", text: "زي العام (المستلم في «الإعدادات العامة»)" }));
-  pick.append(el("option", { value: "0", text: "📍 إحداثيات بس (يبعت من مكانه من غير نقل)" }));
+  pick.append(el("option", { value: "0", text: "📍 إحداثيات — يبعت من مكانه من غير نقل" }));
+  pick.append(el("option", { value: "-2", text: "📍 إحداثيات — ينقل جنبها ويسلّم" }));
   for (const a of D.a) {
     if (a.n === c.n) continue;
     pick.append(el("option", { value: String(a.n), text: `#${a.n} ${a.name}` }));
   }
-  pick.value = o ? String(o.to) : "-1";
+  pick.value = o ? (o.to === 0 && o.mv ? "-2" : String(o.to)) : "-1";
   const [ix, iy] = xyInputs(o ? o.x : 0, o ? o.y : 0);
   const save = el("button", { class: "cmd", text: "💾 احفظ" });
   save.addEventListener("click", () => {
     const to = parseInt(pick.value, 10);
-    if (to < 0) { run(`o-${c.n}-0-0`, `${c.name} يسلّم للمستلم العام زي الباقي؟`); return; }
+    if (to === -1) { run(`o-${c.n}-0-0`, `${c.name} يسلّم للمستلم العام زي الباقي؟`); return; }
     const xy = readXY(ix, iy);
     if (!xy) return;
+    if (to === -2) {
+      if (!xy[0]) { (tg ? tg.showAlert.bind(tg) : alert)("اكتب X و Y للقلعة اللي ينقل جنبها."); return; }
+      run(`o-${c.n}-${xy[0]}-${xy[1]}-m`, `${c.name} ينقل جنب X:${xy[0]} Y:${xy[1]} ويسلّم؟ (النقل بنفس «خيارات النقل»)`);
+      return;
+    }
     if (to === 0) {
       if (!xy[0]) { (tg ? tg.showAlert.bind(tg) : alert)("اكتب X و Y للقلعة اللي يسلّمها."); return; }
       run(`o-${c.n}-${xy[0]}-${xy[1]}`, `${c.name} يسلّم على X:${xy[0]} Y:${xy[1]} من مكانه؟`);
@@ -430,7 +679,7 @@ function ownBox(c) {
         `${c.name} يسلّم لـ ${name}` + (xy[0] ? ` عند X:${xy[0]} Y:${xy[1]}` : " (مكانها يعرفه من نسختها)") + "؟");
   });
   return [
-    row("مين يستلم من القلعة دي", "قلعة: بتتنقل جنبها وتسلّم. إحداثيات بس: بتبعت من مكانها في نفس المملكة", null),
+    row("مين يستلم من القلعة دي", "قلعة: بتتنقل جنبها وتسلّم. إحداثيات: من مكانها، أو تنقل جنبها (نفس المملكة)", null),
     pick,
     row("مكانها", "X و Y (فاضي مع قلعة = يعرفه من نسختها)", el("div", { class: "pwrow" }, ix, iy)),
     save,
@@ -520,19 +769,22 @@ function settings(c) {
       row("الإيميل", "متغطّي: الإيميل كامل محفوظ متشفّر على الجهاز بس", el("b", { class: "ltr", text: c.mail || "—" })),
       row("الباسورد", "مش بيظهر أبدًا. اكتب الجديد بس لو غيّرته", null),
       passwordBox(c),
+      cmdGrid([["✏ غيّر الاسم", `x-rn-${n}`],
+               ["🗑 امسح الحساب", `x-del-${n}`, `تمسح حساب ${c.name} من البرنامج؟ (البوت هيسألك تاني)`],
+               ["💥 امسح الحساب + نسخة BlueStacks", `x-dbs-${n}`,
+                `تمسح حساب ${c.name} ونسخة BlueStacks بتاعته (${c.inst || ""}) نهائي؟ مالوش رجوع — والبوت هيسألك تاني.`]]),
     ]),
-    section("▶", "الأوامر", c.open ? "النسخة مفتوحة" : "النسخة مقفولة", [cmdGrid([
-      ["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`],
-      ["🌾 إغارة", `x-rd-${n}`], ["🔭 تجسس", `x-sc-${n}`], ["🚚 سلّم", `x-dv-${n}`],
-      ["⚔ حملات", `x-cp-${n}`], ["🏇 الفارس", `x-kn-${n}`], ["🎲 النرد", `x-yt-${n}`],
-      ["🛡 حط درع", `x-sh-${n}`], ["⏱ مؤقتاته", `x-tm-${n}`],
-      ["🎛 خيارات الإغارة", `x-ro-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
-      ["🏗 طابور المباني", `x-bd-${n}`], ["💸 صرف الموارد", `x-sp-${n}`],
-      ["🔍 الشاشة اتعرفت كـ إيه", `x-gc-${n}`], ["✏ غيّر الاسم", `x-rn-${n}`],
-      ["🗑 امسح الحساب", `x-del-${n}`, `تمسح حساب ${c.name} من البرنامج؟ (البوت هيسألك تاني في الشات)`],
-      ["💥 امسح الحساب + نسخة BlueStacks", `x-dbs-${n}`,
-       `تمسح حساب ${c.name} ونسخة BlueStacks بتاعته (${c.inst || ""}) نهائي؟ مالوش رجوع — والبوت هيسألك تاني في الشات.`],
-    ])], true),
+    // the user, 2026-12-14: «الأوامر» = the everyday ones; each seasonal event has its own under «🎪 الأحداث»
+    section("▶", "الأوامر اليومية", c.open ? "النسخة مفتوحة" : "النسخة مقفولة", [
+      el("button", { class: "big danger small", text: "⛔ وقّف النسخة دي (كل اللي شغال عليها)",
+                     onclick: () => run(`x-so-${n}`, `توقّف كل اللي شغال على ${c.name}؟ (النسخة تفضل مفتوحة)`) }),
+      cmdGrid([
+        ["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`],
+        ["🌾 إغارة", `x-rd-${n}`], ["🔭 تجسس", `x-sc-${n}`], ["🚚 سلّم", `x-dv-${n}`],
+        ["⚔ حملات", `x-cp-${n}`], ["🛡 حط درع", `x-sh-${n}`], ["⏱ مؤقتاته", `x-tm-${n}`],
+        ["🎛 خيارات الإغارة", `x-ro-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
+        ["🏗 طابور المباني", `x-bd-${n}`], ["💸 صرف الموارد", `x-sp-${n}`],
+        ["🔍 الشاشة اتعرفت كـ إيه", `x-gc-${n}`]])], true),
     el("div", { class: "group", text: "الحساب" }),
     section("📱", "نسخة تليفون", c.phone ? "نسخة تليفون" : "عادي", [
       row("نسخة تليفون", "البوت مايعملش فيها حاجة لوحده", toggle(c, "phone")),
@@ -553,19 +805,27 @@ function settings(c) {
       row("الحملات اليومية عليه", null, toggle(c, "camp")),
     ]),
     section("🔄", "تخصصه في «فتح بالدور»", jobsText(val(c, "jobs")), [jobsBox(c)]),
-    el("div", { class: "group", text: "🎪 أحداث موسمية" }),
-    section("🎲", "النرد ومتجر لونا", val(c, "dice") ? "في الجولة اليومية" : "مش عليه", [
-      row("النرد اليومي ومتجر لونا عليه", null, toggle(c, "dice")),
-      cmdGrid([["▶ ابدأ النرد", `x-ys-${n}`], ["⏹ وقّف النرد", `x-yx-${n}`]]),
-    ]),
-    section("🏇", "شرف الفارس", knightSum(c), [
-      ...knightRows(c, false),
-      cmdGrid([["▶ ابدأ الفارس", `x-ks-${n}`], ["⏹ وقّف الفارس", `x-kx-${n}`]]),
-    ]),
     el("div", { class: "group", text: "التنبيهات" }),
     section("🔔", "تنبيهاته على التليجرام", c.s.mute ? "مكتومة" : "شغالة", [
       row("اكتم", "الخطر (هجوم / تجسس) بيوصلك دايمًا", choice(c, "mute", mutes)),
     ]),
+  );
+}
+
+// ---------------------------------------------------------------- «🎪 الأحداث»: each event, its choices and commands
+function events(c) {
+  const n = c.n;
+  app.append(
+    section("🎲", "النرد ومتجر لونا", val(c, "dice") ? "في الجولة اليومية" : "مش عليه", [
+      row("النرد اليومي ومتجر لونا عليه", null, toggle(c, "dice")),
+      cmdGrid([["▶ ابدأ النرد", `x-ys-${n}`], ["⏹ وقّف النرد", `x-yx-${n}`],
+               ["🎓 جولة تجربة مجانية", `x-yf-${n}`], ["🎲 قايمة النرد", `x-yt-${n}`]]),
+    ], true),
+    section("🏇", "شرف الفارس", knightSum(c), [
+      ...knightRows(c, false),
+      cmdGrid([["▶ ابدأ الفارس", `x-ks-${n}`], ["⏹ وقّف الفارس", `x-kx-${n}`], ["🏇 قايمة الفارس", `x-kn-${n}`]]),
+    ], true),
+    el("p", { class: "note", text: "الاختيارات بتتحفظ بزرار «💾 حفظ». والأحداث للكل مرة واحدة في الرئيسية ← 🎪 أحداث موسمية." }),
   );
 }
 
@@ -643,16 +903,26 @@ function toStart(n, ch) {
 
 function save() {
   const out = JSON.stringify({ v: 1, n: cur.n, ch: edits });
+  const code = toStart(cur.n, edits);
+  if (relayOn() && code.length <= 64) {  // saved in place: the page stays, the castle shows the new values
+    const saved = { ...edits };
+    const who = cur;
+    return talk("/start " + code, tg && D.bot ? code : null, (texts) => {
+      if (texts.some((t) => t.startsWith("⚠"))) return;
+      for (const c of (who.n === 0 ? D.a : [who])) Object.assign(c.s, saved);
+      edits = {};
+      draw();
+    });
+  }
   if (!tg) {
-    alert("(تجربة على الكمبيوتر) ده اللي هيتبعت للبوت:\n" + out + "\n" + toStart(cur.n, edits));
+    alert("(تجربة على الكمبيوتر) ده اللي هيتبعت للبوت:\n" + out + "\n" + code);
     return;
   }
   if (!tg.initData) {                    // opened from the keyboard button: Telegram hands it to the bot
     tg.sendData(out);
     return;
   }
-  // opened from «CMD»: sendData is not allowed there, so the chat gets «/start <code>» (remote/mini_app.py)
-  const code = toStart(cur.n, edits);
+  // opened from «CMD» without the relay: sendData is not allowed there, so the chat gets «/start <code>»
   if (code.length > 64 || !D.bot) {
     tg.showAlert(code.length > 64 ? "التعديلات كتير مرة واحدة — احفظ نصهم الأول." : "مش عارف اسم البوت.");
     return;
@@ -670,10 +940,23 @@ if (tg) {
   tg.MainButton.onClick(save);
 }
 saveBtn.addEventListener("click", save);
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.installPrompt = e; });
+if (!tg && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
 readHash().then(d => {
-  D = d;
-  if (D) draw();
-  else if (location.hash.includes("z=")) {
+  const old = kept();
+  D = d || old;
+  if (d && d.rl && old && old.rl && daysOld(old.rl.i) < 7) D.rl = old.rl;   // the app's alerts know this one
+  if (D) {
+    keep();
+    draw();
+    if (relayOn()) {
+      if (!d) refresh(true);                         // the phone app: the castles as they are now
+      else rlPack({ t: Date.now(), q: b64u(crypto.getRandomValues(new Uint8Array(9))), x: "/pagehello" })
+        .then((body) => { rlListen(); return fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }); }).catch(() => {});
+    }
+  } else if (location.hash.includes("z=")) {
     app.replaceChildren(el("p", { class: "empty", text: "التليجرام ده قديم ومش قادر يفتح البيانات — حدّث التليجرام." }));
+  } else if (!tg) {
+    app.replaceChildren(el("p", { class: "empty", text: "افتحه أول مرة من البوت: «🏰 القلاع» ← «📲 ثبّته كتطبيق على الموبايل»." }));
   }
 });

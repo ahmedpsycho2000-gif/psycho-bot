@@ -82,3 +82,15 @@ select, .num { background: #000; color: var(--text); border: 1px solid var(--lin
 .pwrow { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .pw { flex: 1; min-width: 0; background: #000; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; direction: ltr; }
 .ltr { direction: ltr; unicode-bidi: isolate; }
+/* the bot's answer inside the page (2026-12-13: saved in place through the encrypted relay, no jump to the chat) */
+.sheet { position: fixed; inset: auto 0 0 0; max-height: 78vh; overflow-y: auto; background: var(--card); border-top: 2px solid var(--gold);
+         border-radius: 16px 16px 0 0; padding: 14px 16px 22px; box-shadow: 0 -10px 30px rgba(0, 0, 0, .7); z-index: 20; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; color: var(--accent); font-weight: 800; margin-bottom: 8px; }
+.sheet-x { background: none; border: 0; color: var(--hint); font-size: 22px; cursor: pointer; }
+.sheet .msg-text + .msg-text { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.sheet .wait { color: var(--hint); font-size: 14px; }
+/* the phone app (2026-12-14): an alert on top of the page */
+.toast { position: fixed; top: 12px; left: 12px; right: 12px; max-width: 528px; margin: 0 auto; z-index: 30; background: var(--card);
+         border: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; color: var(--text); font-size: 15px;
+         box-shadow: 0 8px 24px rgba(0, 0, 0, .7); white-space: pre-line; cursor: pointer; }
+.tabs button { padding: 10px 4px; }
