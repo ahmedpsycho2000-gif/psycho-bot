@@ -1,7 +1,7 @@
 // The phone app's worker (2026-12-14): the page's own files from the network first, the last copy when offline,
 // and a tap on a notification opens the app. It never sees the castles: they live in the page's «#» / storage.
 "use strict";
-const SHELL = "psy-shell-v2";
+const SHELL = "psy-shell-v3";
 const FILES = ["./", "./index.html", "./app.js", "./style.css", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -13,7 +13,9 @@ self.addEventListener("activate", (e) => { e.waitUntil(self.clients.claim()); })
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;   // ntfy.sh, Telegram: as they are
-  e.respondWith(fetch(e.request).then((r) => {
+  // always asks GitHub whether a file changed (never the phone's own copy first): a new upload shows at once
+  const req = e.request.mode === "navigate" ? e.request : new Request(e.request, { cache: "no-cache" });
+  e.respondWith(fetch(req).then((r) => {
     const copy = r.clone();
     caches.open(SHELL).then((c) => c.put(e.request, copy));
     return r;
