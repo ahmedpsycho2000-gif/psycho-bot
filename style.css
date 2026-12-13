@@ -64,3 +64,17 @@ select, .num { background: #000; color: var(--text); border: 1px solid var(--lin
 .save { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 528px; margin: 0 auto; border: 0; border-radius: 12px;
         padding: 16px; font: inherit; font-size: 18px; font-weight: 800; background: var(--gold); color: var(--accent-text); cursor: pointer;
         box-shadow: 0 0 20px rgba(255, 201, 40, .45); }
+/* commands, messages, the password (2026-12-13: «عايز اشغل كل حاجة من ال mini app») */
+.big.danger { background: #2a0a0a; color: #ffb3a8; border: 1px solid #b3261e; box-shadow: none; }
+.big.small { padding: 10px; font-size: 16px; margin-bottom: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding-top: 10px; }
+.cmd { border: 1px solid var(--line); background: #000; color: var(--accent); font: inherit; font-weight: 700; border-radius: 10px;
+       padding: 12px 8px; cursor: pointer; }
+.cmd:active { background: var(--gold); color: var(--accent-text); }
+.wide { width: 100%; margin-bottom: 14px; }
+.msg { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.msg-head { display: flex; justify-content: space-between; color: var(--accent); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.msg-text { white-space: pre-line; font-size: 15px; }
+.pwrow { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.pw { flex: 1; min-width: 0; background: #000; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; direction: ltr; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
