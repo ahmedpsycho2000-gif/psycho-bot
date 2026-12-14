@@ -272,3 +272,11 @@ body.picking main { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
 .appbar.loading::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: 35%; background: var(--accent);
                          animation: slide 1.1s ease-in-out infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+/* the castle's commands in labelled groups (2026-12-14) */
+.cmdgroup { margin-top: 14px; padding: 4px 10px 10px; border: 1px solid var(--line); background: var(--gold-soft); border-radius: 12px; }
+.cmdgroup .cmdhead { font-weight: 700; color: var(--accent); font-size: .95em; padding-top: 6px; }
+.cmdgroup .grid { padding-top: 8px; }
+.cmd.soft { background: transparent; border-style: dashed; font-weight: 500; }
+.cmdgroup .grid { grid-template-columns: 1fr 1fr; }
+.cmdgroup .grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }

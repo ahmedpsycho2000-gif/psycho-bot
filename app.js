@@ -1111,6 +1111,25 @@ function turns() {
   ].filter(Boolean));
 }
 
+// one labelled group of commands (codes to the bot) plus local buttons that open a section of this page
+function cmdGroup(title, items, local) {
+  const g = cmdGrid(items);
+  (local || []).forEach(([label, fn]) => g.append(el("button", { class: "cmd soft", text: label, onclick: fn })));
+  return el("div", { class: "cmdgroup" }, el("div", { class: "cmdhead", text: title }), g);
+}
+
+// opens the section whose title is «name» on this page and brings it into view
+function openSec(name) {
+  const sec = [...document.querySelectorAll(".sec")].find((s) => {
+    const h = s.querySelector(".head .title");
+    return (h ? h.textContent : s.textContent.slice(0, 60)).trim().startsWith(name);
+  });
+  if (!sec) return;
+  sec.classList.add("open");
+  sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  buzz();
+}
+
 function cmdGridLocal(items) {
   return el("div", { class: "grid" }, items.map(([label, fn]) => el("button", { class: "cmd", text: label, onclick: fn })));
 }
@@ -1192,6 +1211,7 @@ function receiverBox() {
     pick.append(o);
   }
   const [ix, iy] = xyInputs(rc.x, rc.y);
+  const how = howPick(rc.st);
   const save = el("button", { class: "cmd", text: "💾 احفظ المستلم" });
   save.addEventListener("click", () => {
     const to = parseInt(pick.value, 10) || 0;
@@ -1202,22 +1222,26 @@ function receiverBox() {
     }
     const name = (D.a.find((c) => c.n === to) || {}).name || "";
     const where = xy[0] ? `عند X:${xy[0]} Y:${xy[1]}` : "ومكانها يعرفه من نسختها";
-    run(xy[0] ? `r-${to}-${xy[0]}-${xy[1]}` : `r-${to}`, `المستلم للإغارة والحملات يبقى ${name} ${where}؟ (بيتحفظ بس، مفيش تسليم دلوقتي)`);
+    const st = how.value === "s";
+    run((xy[0] ? `r-${to}-${xy[0]}-${xy[1]}` : `r-${to}`) + (st ? "-s" : "-m"),
+        `المستلم للإغارة والحملات يبقى ${name} ${where}، و${st ? "النسخ تبعتلها من مكانها من غير نقل" : "النسخ تتنقل جنبها وتسلّم"}؟ (بيتحفظ بس، مفيش تسليم دلوقتي)`);
   });
-  const now = rc.to ? `#${rc.to} ${(D.a.find((c) => c.n === rc.to) || {}).name || ""}` + (rc.x ? ` · X:${rc.x} Y:${rc.y}` : "") : "مش متحدد";
+  const now = rc.to ? `#${rc.to} ${(D.a.find((c) => c.n === rc.to) || {}).name || ""}` + (rc.x ? ` · X:${rc.x} Y:${rc.y}` : "")
+                      + (rc.st ? " · من مكانها" : " · بتتنقل جنبها") : "مش متحدد";
   return section("🚚", "المستلم (الإغارة والحملات)", now, [
     pick,
     row("مكانها", "فاضي = يعرفه من نسختها لوحده", el("div", { class: "pwrow" }, ix, iy)),
+    row("النسخ بتسلّمها إزاي", null, null), how,
     save,
   ], true);
 }
 
 function ownSum(c) {
   const o = c.own;
-  if (!o) return "زي العام";
+  if (!o) return "زي العام" + (c.how === "stay" ? " · من مكانه" : c.how === "move" ? " · ينقل جنبه" : "");
   if (!o.to) return `إحداثيات: X:${o.x} Y:${o.y}` + (o.mv ? " · ينقل جنبها" : " · من مكانه");
   const r = D.a.find((a) => a.n === o.to);
-  return `خاص: #${o.to} ${r ? r.name : ""}` + (o.x ? ` · X:${o.x} Y:${o.y}` : "");
+  return `خاص: #${o.to} ${r ? r.name : ""}` + (o.x ? ` · X:${o.x} Y:${o.y}` : "") + (o.st ? " · من مكانه" : " · ينقل جنبها");
 }
 
 // one castle's own receiver: another castle (it moves next to it, like the general one) or coordinates only
@@ -1234,10 +1258,28 @@ function ownBox(c) {
   }
   pick.value = o ? (o.to === 0 && o.mv ? "-2" : String(o.to)) : "-1";
   const [ix, iy] = xyInputs(o ? o.x : 0, o ? o.y : 0);
+  // the user, 2026-12-14: every castle chooses — coordinates typed or the place found by the bot, the general receiver too
+  const how = howPick(o && o.to ? o.st : c.how === "stay");
+  const like = el("option", { value: "d", text: "↩ زي الإعداد العام" });
+  how.prepend(like);
+  if (!o && !c.how) how.value = "d";
+  const howRow = el("div", {}, row("بيسلّم إزاي", null, null), how);
+  const showHow = () => {
+    const v = parseInt(pick.value, 10);
+    howRow.style.display = v === 0 || v === -2 ? "none" : "";   // typed coordinates only: its own two lines
+    like.hidden = v !== -1;
+    if (v !== -1 && how.value === "d") how.value = "m";
+  };
+  pick.addEventListener("change", showHow);
+  showHow();
   const save = el("button", { class: "cmd", text: "💾 احفظ" });
   save.addEventListener("click", () => {
     const to = parseInt(pick.value, 10);
-    if (to === -1) { run(`o-${c.n}-0-0`, `${c.name} يسلّم للمستلم العام زي الباقي؟`); return; }
+    if (to === -1) {
+      const w = how.value === "s" ? "-s" : how.value === "m" ? "-m" : "";
+      run(`o-${c.n}-0-0${w}`, `${c.name} يسلّم للمستلم العام` + (w === "-s" ? " من مكانه من غير نقل؟" : w === "-m" ? " ويتنقل جنبه؟" : " زي الباقي؟"));
+      return;
+    }
     const xy = readXY(ix, iy);
     if (!xy) return;
     if (to === -2) {
@@ -1251,15 +1293,27 @@ function ownBox(c) {
       return;
     }
     const name = (D.a.find((a) => a.n === to) || {}).name || "";
-    run(xy[0] ? `c-${c.n}-${to}-${xy[0]}-${xy[1]}` : `c-${c.n}-${to}`,
-        `${c.name} يسلّم لـ ${name}` + (xy[0] ? ` عند X:${xy[0]} Y:${xy[1]}` : " (مكانها يعرفه من نسختها)") + "؟");
+    const st = how.value === "s";
+    run((xy[0] ? `c-${c.n}-${to}-${xy[0]}-${xy[1]}` : `c-${c.n}-${to}`) + (st ? (xy[0] ? "-s" : "-0-0-s") : ""),
+        `${c.name} يسلّم لـ ${name}` + (xy[0] ? ` عند X:${xy[0]} Y:${xy[1]}` : " (مكانها يعرفه من نسختها)")
+        + (st ? " من مكانه من غير نقل" : " ويتنقل جنبها") + "؟");
   });
   return [
-    row("مين يستلم من القلعة دي", "قلعة: بتتنقل جنبها وتسلّم. إحداثيات: من مكانها، أو تنقل جنبها (نفس المملكة)", null),
+    row("مين يستلم من القلعة دي", "قلعة أو إحداثيات: تتنقل جنبها أو تبعت من مكانها (نفس المملكة)", null),
     pick,
     row("مكانها", "X و Y (فاضي مع قلعة = يعرفه من نسختها)", el("div", { class: "pwrow" }, ix, iy)),
+    howRow,
     save,
   ];
+}
+
+// the user, 2026-12-14: «قلعة المستلم … ياما ينقل جنبها ياما يبعت مكانه» — for a castle of ours too
+function howPick(stay) {
+  const sel = el("select", { class: "wide" });
+  sel.append(el("option", { value: "m", text: "🚚 تتنقل جنبها وتسلّم" }),
+             el("option", { value: "s", text: "📍 تبعتلها من مكانها (من غير نقل)" }));
+  sel.value = stay ? "s" : "m";
+  return sel;
 }
 
 // ---------------------------------------------------------------- settings
@@ -1354,13 +1408,16 @@ function settings(c) {
     section("▶", "الأوامر اليومية", c.open ? "النسخة مفتوحة" : "النسخة مقفولة", [
       el("button", { class: "big danger small", text: "⛔ وقّف النسخة دي (كل اللي شغال عليها)",
                      onclick: () => run(`x-so-${n}`, `توقّف كل اللي شغال على ${c.name}؟ (النسخة تفضل مفتوحة)`) }),
-      cmdGrid([
-        ["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`],
-        ["🌾 إغارة", `x-rd-${n}`], ["🔭 تجسس", `x-sc-${n}`], ["🚚 سلّم", `x-dv-${n}`],
-        ["⚔ حملات", `x-cp-${n}`], ["🛡 حط درع", `x-sh-${n}`], ["⏱ مؤقتاته", `x-tm-${n}`],
-        ["🎛 خيارات الإغارة", `x-ro-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
-        ["🏗 طابور المباني", `x-bd-${n}`], ["💸 صرف الموارد", `x-sp-${n}`],
-        ["🔍 الشاشة اتعرفت كـ إيه", `x-gc-${n}`]])], true),
+      // the user, 2026-12-14: «حاجات الاغارة لوحدها، حاجات الحملات لوحدها، التسليم لوحده»
+      cmdGroup("📱 النسخة", [["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`]]),
+      cmdGroup("🌾 الإغارة", [["🌾 إغارة", `x-rd-${n}`], ["🔭 تجسس", `x-sc-${n}`], ["🎛 خيارات الإغارة", `x-ro-${n}`]]),
+      cmdGroup("🚚 التسليم", [["🚚 سلّم دلوقتي", `x-dv-${n}`]],
+               [["📍 مين المستلم", () => openSec("المستلم")]]),
+      cmdGroup("⚔ الحملات", [["⚔ حملات", `x-cp-${n}`]], [["⚙ إعداد الحملات", () => openSec("الحملات")]]),
+      cmdGroup("🛡 الحماية", [["🛡 حط درع", `x-sh-${n}`]], [["⏳ مدة الدرع", () => openSec("الدرع")]]),
+      cmdGroup("🏗 المدينة", [["🏗 طابور المباني", `x-bd-${n}`], ["💸 صرف الموارد", `x-sp-${n}`]]),
+      cmdGroup("🔎 متابعة", [["⏱ مؤقتاته", `x-tm-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
+                             ["🔍 الشاشة اتعرفت كـ إيه", `x-gc-${n}`]])], true),
     el("div", { class: "group", text: "الحساب" }),
     section("📱", "نسخة تليفون", c.phone ? "نسخة تليفون" : "عادي", [
       row("نسخة تليفون", "البوت مايعملش فيها حاجة لوحده", toggle(c, "phone")),
