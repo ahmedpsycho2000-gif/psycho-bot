@@ -575,6 +575,7 @@ function list() {
       el("button", { class: "chip" + (lf === id ? " on" : ""), text: label, onclick: () => { lf = id; buzz(); draw(); } })),
       ...(relayOn() ? [el("button", { class: "chip pick" + (picking ? " on" : ""), text: picking ? "✕ خلاص" : "☑ اختار كذا قلعة",
                                       onclick: () => { picking = !picking; picked.clear(); buzz(); draw(); } })] : [])),
+    cmdGrid([["➕ نسخة جديدة + حساب جديد", "x-new"], ["🔄 ريفرش أسماء الكل", "x-nms"]]),
     search);
   search.addEventListener("input", () => {
     const q = search.value.trim();
@@ -602,10 +603,12 @@ function list() {
       el("div", { class: "icon", text: "🏰" }),
       el("div", {},
         el("div", { class: "name", text: c.name }),
-        el("div", { class: "meta", text: `#${c.n}${c.phone ? " · 📱 نسخة تليفون" : ""}` })),
+        el("div", { class: "meta", text: `#${c.n}${c.gn ? " · «" + c.gn + "»" : ""}${c.phone ? " · 📱 نسخة تليفون" : ""}` })),
       el("div", { class: "side" },
         el("div", {}, c.open ? "مفتوحة" : "مقفولة", el("span", { class: "dot" + (c.open ? " on" : "") })),
         el("div", {}, c.sh_at && c.sh_at * 1000 > Date.now() ? cd(c.sh_at, "🛡 ") : (c.left || ""))),
+      ...(picking ? [] : [el("button", { class: "cmd namebtn", title: "ريفرش الاسم", text: "🔄",
+                                         onclick: (e) => { e.stopPropagation(); run(`x-nm-${c.n}`); } })]),
       ...(c.job ? [el("div", { class: "job" }, el("span", { class: "pulse" }), `شغال: ${c.job}${c.pg ? " — " + c.pg : ""}`)] : []),
       ...(picking ? [] : [quick]));
     app.append(card);
@@ -922,6 +925,10 @@ function talk(text, code, after) {
       body.append(el("div", { class: "grid" }, r.inline.flat().map(([label, data]) =>
         el("button", { class: "cmd", text: label, onclick: () => talk(data, null, after) }))));
     }
+    // an email / password is next: the chat asked for it, one tap goes there
+    if (D.bot && r.texts.some((t) => t.startsWith("🔒"))) {
+      body.append(el("button", { class: "big", text: "↗ افتح شات البوت وكمّل", onclick: openChat }));
+    }
     if (after) after(r.texts);
   }).catch((e) => {
     if (e.message === "timeout") lastFail = Date.now();
@@ -937,6 +944,12 @@ function talk(text, code, after) {
 // a button = the encrypted relay when the link has it (stays here); else t.me/<bot>?start=<code>: the chat gets
 // «/start <code>» and the bot does the same as its own button. The password always goes the chat's way.
 let lastRun = ["", 0];
+function openChat() {
+  const url = "https://t.me/" + D.bot;
+  if (!tg) { window.open(url, "_blank"); return; }
+  tg.openTelegramLink(url);
+  setTimeout(() => tg.close(), 400);
+}
 function run(code, ask, after) {
   if (lastRun[0] === code && Date.now() - lastRun[1] < 4000) return toast("⏳ اتبعت خلاص — استنى الرد");   // a double tap
   const send = () => {
@@ -954,7 +967,7 @@ function run(code, ask, after) {
 }
 
 // commands that work on an open copy: a closed one asks first
-const NEEDS_OPEN = /^x-(rd|sc|dv|cp|sh|st|bd|sp|gc|ys|ks|yf)-\d+$/;
+const NEEDS_OPEN = /^x-(rd|nm|sc|dv|cp|sh|st|bd|sp|gc|ys|ks|yf)-\d+$/;
 function cmdGrid(items) {
   return el("div", { class: "grid" }, items.map(([label, code, ask]) => {
     const n = +(String(code).match(/-(\d+)$/) || [])[1];
@@ -981,7 +994,7 @@ function allCmds() {
              ["🪙 اتبعني: ميزانية 5,000 دهب", "x-fll", "تسمح لاتبعني يصرف لحد 5,000 دهب في كل مرة؟"],
              ["🔄 بعد اتبعني: كمّل الكل", "x-flr"], ["🛡 بعد اتبعني: صفّر + درع", "x-flz", "تصفّر النسخ اللي كانت بتتبع وتحط درع؟"],
              ["⏰ مواعيد الحملات", "x-cday"], ["📱 الحسابات المحجوزة", "x-held"],
-             ["➕ نسخة جديدة + حساب", "x-new"], ["🔁 خيارات النقل", "x-mv"],
+             ["➕ نسخة جديدة + حساب", "x-new"], ["🔁 نسخة جديدة: جرّب تاني بآخر بيانات", "x-nwa", "أعمل النسخة تاني بآخر بيانات كتبتها؟"], ["🔄 ريفرش أسماء الكل", "x-nms"], ["🔁 خيارات النقل", "x-mv"],
              ["📱 نسخ التليفون", "x-phl"], ["🎓 علّم البوت صورة", "x-teach"], ["📚 اللي اتعلّم", "x-tgt"]]),
     el("p", { class: "note", text: "أوامر قلعة واحدة جوّه القلعة نفسها: 🏰 تعديل قلعة ← القلعة ← الإعدادات ← الأوامر." }));
 }
@@ -1408,7 +1421,7 @@ function settings(c) {
       row("الإيميل", "متغطّي: الإيميل كامل محفوظ متشفّر على الجهاز بس", el("b", { class: "ltr", text: c.mail || "—" })),
       row("الباسورد", "مش بيظهر أبدًا. اكتب الجديد بس لو غيّرته", null),
       passwordBox(c),
-      cmdGrid([["✏ غيّر الاسم", `x-rn-${n}`],
+      cmdGrid([["✏ غيّر الاسم", `x-rn-${n}`], ["🔄 اقرا اسمها من اللعبة", `x-nm-${n}`],
                ["🗑 امسح الحساب", `x-del-${n}`, `تمسح حساب ${c.name} من البرنامج؟ (البوت هيسألك تاني)`],
                ["💥 امسح الحساب + نسخة BlueStacks", `x-dbs-${n}`,
                 `تمسح حساب ${c.name} ونسخة BlueStacks بتاعته (${c.inst || ""}) نهائي؟ مالوش رجوع — والبوت هيسألك تاني.`]]),

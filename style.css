@@ -280,3 +280,7 @@ body.picking main { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
 .cmd.soft { background: transparent; border-style: dashed; font-weight: 500; }
 .cmdgroup .grid { grid-template-columns: 1fr 1fr; }
 .cmdgroup .grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.castle { gap: 8px; }
+.castle .icon { width: 42px; }
+.castle .icon + div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.namebtn { padding: 6px 9px; font-size: 16px; margin: 0; }
