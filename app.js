@@ -771,6 +771,22 @@ function rlListen() {
   };
 }
 
+// the sealed text -> ntfy.sh, three tries: a phone back from sleep or changing network loses the first one (the user,
+// 2026-12-16 21:53). The app takes one «q» once, so a try that did arrive is not done twice.
+async function rlPost(body) {
+  let why = "net";
+  for (const pause of [0, 1500, 4000]) {
+    if (pause) await new Promise((r) => setTimeout(r, pause));
+    try {
+      const r = await fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body });
+      if (r.ok) return;
+      why = r.status === 429 ? "limit" : "net";
+      if (why === "limit") break;
+    } catch (e) { why = navigator.onLine === false ? "offline" : "net"; }
+  }
+  throw new Error(why);
+}
+
 // one command / answer -> the app; resolves with {texts, inline}, rejects after 25 s without an answer
 async function relaySend(text) {
   rlListen();
@@ -778,8 +794,9 @@ async function relaySend(text) {
   const body = await rlPack({ t: Date.now(), q, x: text });
   return new Promise((done, fail) => {
     RL.wait[q] = { texts: [], inline: null, done, timer: setTimeout(() => { delete RL.wait[q]; fail(new Error("timeout")); }, 25000) };
-    fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }).catch(() => {
-      clearTimeout(RL.wait[q].timer); delete RL.wait[q]; fail(new Error("net"));
+    rlPost(body).catch((e) => {
+      if (!RL.wait[q]) return;                          // answered or timed out meanwhile
+      clearTimeout(RL.wait[q].timer); delete RL.wait[q]; fail(e);
     });
   });
 }
@@ -811,7 +828,7 @@ async function refresh(quiet) {
   const body = await rlPack({ t: Date.now(), q, x: "/pagedata" });
   const got = await new Promise((done) => {
     RL.wait[q] = { texts: [], inline: null, done, timer: setTimeout(() => { delete RL.wait[q]; done(null); }, 30000) };
-    fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }).catch(() => done(null));
+    rlPost(body).catch(() => done(null));
   });
   if (!got || !got.data || !Array.isArray(got.data.a)) {
     lastFail = Date.now();
@@ -934,7 +951,10 @@ function talk(text, code, after) {
     if (e.message === "timeout") lastFail = Date.now();
     body.replaceChildren(el("div", { class: "msg-text", text: e.message === "timeout"
       ? "⚠ البرنامج ما ردش في 25 ثانية — ممكن يكون مقفول أو النت فاصل عنده."
-      : "⚠ مش قادر أوصل لـ ntfy.sh من الموبايل دلوقتي." }));
+      : e.message === "limit" ? "⚠ رسايل النهاردة على خدمة التوصيل (ntfy.sh) خلصت من شبكتك. ابعت الأمر من شات التليجرام لحد ما تتجدد."
+      : e.message === "offline" ? "⚠ الموبايل مفيهوش نت دلوقتي. الأمر ما اتبعتش."
+      : "⚠ الأمر ما اتبعتش: الموبايل ما وصلش لخدمة التوصيل (ntfy.sh) بعد 3 محاولات." }));
+    if (e.message !== "timeout") body.append(el("button", { class: "cmd wide", text: "🔁 جرّب تاني", onclick: () => talk(text, code, after) }));
     if (code && D.bot && tg) body.append(el("button", { class: "cmd wide", text: "↗ ابعته من الشات بدل كده",
       onclick: () => { tg.openTelegramLink("https://t.me/" + D.bot + "?start=" + code); setTimeout(() => tg.close(), 400); } }));
   });
