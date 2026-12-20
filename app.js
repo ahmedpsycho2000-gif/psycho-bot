@@ -851,6 +851,14 @@ function kept() {
   catch (e) { return null; }
 }
 
+// the page keeps the link it first knew (the app's alerts know that one) but ALWAYS takes the newest box address: the
+// tunnel's address changes at every app start, and an old one left the page stuck on old data (the user, 2026-12-20:
+// «جايبلي اخر تحديث الساعة ٤ الا تلت»)
+function mergeRl(old, now) {
+  if (!old || daysOld(old.i) >= 7) return now || old;
+  const u = (now && now.u) || old.u;
+  return u ? Object.assign({}, old, { u }) : old;
+}
 function daysOld(id) { return (Date.now() / 60000 - parseInt(String(id).split(".")[0], 36)) / 1440; }
 
 // fresh data from the app; the link stays the same for a week (the app sends the alerts to it), then the new one
@@ -875,7 +883,7 @@ async function refresh(quiet) {
   lastFresh = lastHeard = Date.now();
   const old = D.rl;
   D = got.data;
-  if (old && daysOld(old.i) < 7 || !D.rl) D.rl = old;
+  D.rl = mergeRl(old, D.rl);
   keep();
   if (page !== "castle" || !Object.keys(edits).length) {
     if (cur) cur = D.a.find((c) => c.n === cur.n) || cur;
@@ -1698,10 +1706,18 @@ setInterval(() => {                                     // «مباشر»: lit w
   });
 })();
 if (!tg && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
-readHash().then(d => {
+// the address the worker kept from the app's «🔄 اشتغل من جديد» push (newer than the page's own when no fresh link came)
+async function pushedAddr() {
+  try {
+    const r = await (await caches.open("psy-addr")).match("./addr");
+    return r ? await r.json() : null;
+  } catch (x) { return null; }
+}
+Promise.all([readHash(), window.caches ? pushedAddr() : null]).then(([d, pa]) => {
   const old = kept();
   D = d || old;
-  if (d && d.rl && old && old.rl && daysOld(old.rl.i) < 7) D.rl = old.rl;   // the app's alerts know this one
+  if (!d && D && D.rl && pa && pa.u) D.rl = Object.assign({}, D.rl, { u: pa.u });
+  if (d && d.rl && old && old.rl) D.rl = mergeRl(old.rl, d.rl);   // the app's alerts know the old one; the new address
   if (D) {
     keep();
     if (UI.start !== "home" && ROOTS.some((r) => r[0] === UI.start)) {

@@ -1,7 +1,7 @@
 // The phone app's worker (2026-12-14): the page's own files from the network first, the last copy when offline,
 // and a tap on a notification opens the app. It never sees the castles: they live in the page's «#» / storage.
 "use strict";
-const SHELL = "psy-shell-v3";
+const SHELL = "psy-shell-v4";
 const FILES = ["./", "./index.html", "./app.js", "./style.css", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -27,10 +27,15 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { t: "⚠ P. S. Y. C. H. O", b: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.t || "⚠ خطر", {
+  // the box's new address (2026-12-20): kept for the page, shown quietly (the phone wants every push shown)
+  const keepAddr = d.u && /^https:\/\//.test(d.u)
+    ? caches.open("psy-addr").then((c) => c.put("./addr", new Response(JSON.stringify({ u: d.u, at: Date.now() }))))
+    : Promise.resolve();
+  e.waitUntil(keepAddr.then(() => self.registration.showNotification(d.t || "⚠ خطر", {
     body: d.b || "", icon: "icon-192.png", badge: "icon-192.png", dir: "rtl", lang: "ar",
-    tag: d.d ? "psy-danger" : "psy", renotify: true, requireInteraction: !!d.d, vibrate: [700, 250, 700, 250, 1200],
-  }));
+    tag: d.d ? "psy-danger" : (d.u ? "psy-addr" : "psy"), renotify: !d.s, silent: !!d.s, requireInteraction: !!d.d,
+    vibrate: d.s ? [] : [700, 250, 700, 250, 1200],
+  })));
 });
 
 self.addEventListener("notificationclick", (e) => {
