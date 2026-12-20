@@ -687,8 +687,11 @@ function msgs() {
 // ntfy.sh, AES-GCM encrypted with the key in this link's «#» (never on GitHub); the answer comes back here.
 const RL = { key: null, keyId: "", src: null, wait: {}, parts: {}, since: Math.floor(Date.now() / 1000) - 5 };
 const NTFY = "https://ntfy.sh";
+// 2026-12-20 (the user: «ntfy مش شغال»): the link carries «u», the app's own box on this PC through a Cloudflare
+// tunnel (remote/broker.py); the page asks it «anything new?» (a live stream does not pass the tunnel). No «u»: ntfy.sh.
+function relayBase() { return (D && D.rl && D.rl.u) || NTFY; }
 
-function relayOn() { return !!(D && D.rl && window.crypto && crypto.subtle && window.EventSource); }
+function relayOn() { return !!(D && D.rl && window.crypto && crypto.subtle && (D.rl.u || window.EventSource)); }
 
 function unb64u(s) {
   let b = s.replace(/-/g, "+").replace(/_/g, "/");
@@ -750,25 +753,46 @@ function rlJoin(body) {
   return JSON.stringify({ v: 1, i: env.i, n: env.n, c: got.join(""), re: env.re });
 }
 
+async function rlPoll() {
+  let since = String(RL.since - 20), pause = 0;          // a phone clock a little ahead of the PC's
+  while (RL.src) {
+    if (pause) await new Promise((r) => setTimeout(r, pause));
+    try {
+      const r = await fetch(`${relayBase()}/${D.rl.to}/poll?since=${encodeURIComponent(since)}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      const got = await r.json();
+      for (const m of got.m || []) await rlGot(m);
+      if (got.last) since = got.last;
+      pause = 0;
+    } catch (e) { pause = Math.min((pause || 1000) * 2, 15000); }
+  }
+}
+
 function rlListen() {
   if (RL.src) return;
+  if (D.rl.u) { RL.src = { poll: true }; rlPoll(); return; }
   RL.src = new EventSource(`${NTFY}/${D.rl.to}/sse?since=${RL.since}`);
-  RL.src.onmessage = async (ev) => {
+  RL.src.onmessage = (ev) => {
     let m;
     try { m = JSON.parse(ev.data); } catch (e) { return; }
-    if (m.event !== "message" || !m.message) return;
-    const whole = rlJoin(m.message);
-    if (!whole) return;
-    const obj = await rlUnpack(whole);
-    if (obj) lastHeard = Date.now();
-    if (obj && obj.al) return alerts(obj.al);           // the chat's alerts, now on the page too
-    const w = obj && RL.wait[obj.re];
-    if (!w) return;
-    if (obj.data) { delete RL.wait[obj.re]; clearTimeout(w.timer); return w.done(obj); }
-    w.texts.push(...(obj.texts || []));
-    if (obj.inline) w.inline = obj.inline;
-    if (!obj.more) { delete RL.wait[obj.re]; clearTimeout(w.timer); w.done({ texts: w.texts, inline: w.inline }); }
+    rlGot(m);
   };
+}
+
+// one message from the relay (ntfy.sh's or our box's shape: {event, message})
+async function rlGot(m) {
+  if (!m || m.event !== "message" || !m.message) return;
+  const whole = rlJoin(m.message);
+  if (!whole) return;
+  const obj = await rlUnpack(whole);
+  if (obj) lastHeard = Date.now();
+  if (obj && obj.al) return alerts(obj.al);           // the chat's alerts, now on the page too
+  const w = obj && RL.wait[obj.re];
+  if (!w) return;
+  if (obj.data) { delete RL.wait[obj.re]; clearTimeout(w.timer); return w.done(obj); }
+  w.texts.push(...(obj.texts || []));
+  if (obj.inline) w.inline = obj.inline;
+  if (!obj.more) { delete RL.wait[obj.re]; clearTimeout(w.timer); w.done({ texts: w.texts, inline: w.inline }); }
 }
 
 // the sealed text -> ntfy.sh, three tries: a phone back from sleep or changing network loses the first one (the user,
@@ -778,7 +802,7 @@ async function rlPost(body) {
   for (const pause of [0, 1500, 4000]) {
     if (pause) await new Promise((r) => setTimeout(r, pause));
     try {
-      const r = await fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body });
+      const r = await fetch(`${relayBase()}/${D.rl.ti}`, { method: "POST", body });
       if (r.ok) return;
       why = r.status === 429 ? "limit" : "net";
       if (why === "limit") break;
@@ -1678,7 +1702,7 @@ readHash().then(d => {
     if (relayOn()) {
       if (!d) refresh(true);                         // the phone app: the castles as they are now
       else rlPack({ t: Date.now(), q: b64u(crypto.getRandomValues(new Uint8Array(9))), x: "/pagehello" })
-        .then((body) => { rlListen(); return fetch(`${NTFY}/${D.rl.ti}`, { method: "POST", body }); }).catch(() => {});
+        .then((body) => { rlListen(); return fetch(`${relayBase()}/${D.rl.ti}`, { method: "POST", body }); }).catch(() => {});
     }
   } else if (location.hash.includes("z=")) {
     app.replaceChildren(el("p", { class: "empty", text: "التليجرام ده قديم ومش قادر يفتح البيانات — حدّث التليجرام." }));
