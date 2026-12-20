@@ -284,3 +284,27 @@ body.picking main { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
 .castle .icon { width: 42px; }
 .castle .icon + div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .namebtn { padding: 6px 9px; font-size: 16px; margin: 0; }
+
+/* castle-first home */
+.home-sum { display: block; width: 100%; background: none; border: 0; color: var(--hint); font: inherit; font-size: 13px; padding: 2px 0 10px; text-align: center; }
+.cc-alert { display: block; width: 100%; margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid #ff4d4d; background: rgba(255, 60, 60, .16); color: #ffb3b3; font: inherit; font-weight: 700; }
+.ccards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.ccard { display: flex; flex-direction: column; gap: 4px; text-align: start; border: 1px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px; color: var(--text); font: inherit; min-width: 0; cursor: pointer; }
+.ccard.open { border-color: var(--accent); }
+.ccard:active { box-shadow: 0 0 16px var(--glow); }
+.cc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cc-n { font-size: 28px; font-weight: 900; color: var(--accent); line-height: 1; }
+.cc-badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .08); color: var(--hint); }
+.cc-badge.on { background: rgba(80, 200, 120, .2); color: #8fe3a8; }
+.cc-name { font-weight: 800; overflow-wrap: anywhere; }
+.cc-gn { font-size: 12px; color: var(--hint); overflow-wrap: anywhere; }
+.cc-job { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent); overflow-wrap: anywhere; }
+.cc-sh { font-size: 12px; color: var(--hint); }
+.cc-hands { align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255, 150, 40, .18); color: #ffc27a; }
+.tiles.small { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles.small .tile { padding: 8px 4px; font-size: 12px; }
+.tiles.small .tile-ic { width: 36px; height: 36px; font-size: 18px; }
+
+.ccard.danger { border-color: #e53935; box-shadow: 0 0 0 2px rgba(229, 57, 53, .45) inset; }
+.cc-danger { color: #ff6b6b; font-weight: 700; font-size: .85em; }
+.cc-alert.live { background: #b71c1c; color: #fff; font-weight: 700; }

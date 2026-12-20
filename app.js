@@ -539,24 +539,34 @@ function draw() {
 function home() {
   const open = D.a.filter((c) => c.open).length;
   const busy = D.a.filter((c) => c.job).length;
-  const stat = (num, label, to) => el("button", { class: "kpi", onclick: to },
-    el("b", { class: "count", text: String(num) }), el("small", { text: label }));
   const goTile = { all: () => go("all"), turns: () => go("turns"), reports: () => go("reports"), list: () => tapTab("list"),
                    msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank") };
   const tile = (icon, label, to, cls) => el("button", { class: "tile" + (cls ? " " + cls : ""), onclick: to },
     el("span", { class: "tile-ic", text: icon }), el("span", { text: label }));
+  // castle first: one card per castle (same opening path as the castles list)
+  const ccard = (c) => el("button", { class: "ccard" + (c.open ? " open" : "") + (c.phone ? " hands" : "") + (c.dg ? " danger" : ""),
+      onclick: () => { cur = c; tab = "set"; edits = {}; go("castle"); } },
+    el("div", { class: "cc-top" }, el("b", { class: "cc-n", text: String(c.n) }),
+      el("span", { class: "cc-badge" + (c.open ? " on" : ""), text: c.open ? "مفتوحة" : "مقفولة" })),
+    el("div", { class: "cc-name", text: c.name }),
+    ...(c.gn ? [el("div", { class: "cc-gn", text: `«${c.gn}»` })] : []),
+    ...(c.job ? [el("div", { class: "cc-job" }, el("span", { class: "pulse" }), c.job + (c.pg ? " — " + c.pg : ""))] : []),
+    ...(c.sh_at && c.sh_at * 1000 > Date.now() ? [el("div", { class: "cc-sh" }, cd(c.sh_at, "🛡 "))] : (c.left ? [el("div", { class: "cc-sh", text: c.left })] : [])),
+    ...(c.dg ? [el("div", { class: "cc-danger", text: "🚨 خطر عليها" })] : []),
+    ...(c.phone ? [el("div", { class: "cc-hands", text: "✋ إيدك عليها" })] : []));
   app.append(
     el("h1", { text: "P. S. Y. C. H. O BOT" }),
-    el("div", { class: "kpis" },
-      stat(`${open}/${D.a.length}`, "نسخ مفتوحة", () => tapTab("list")),
-      stat(busy, "شغال عليها دلوقتي", () => tapTab("list")),
-      stat(D.at || "—", "آخر تحديث", relayOn() ? () => refresh(false) : null)),
     ...banners(),
-    ...D.a.filter((c) => c.job).slice(0, 4).map((c) => el("div", { class: "now", onclick: () => { cur = c; tab = "set"; edits = {}; go("castle"); } },
-      el("span", { class: "pulse" }), el("b", { text: c.name }), el("span", { text: `· ${c.job}` }),
-      ...(c.pg ? [el("div", { class: "now-pg", text: c.pg })] : []))),
+    el("button", { class: "home-sum", onclick: relayOn() ? () => refresh(false) : null,
+      text: `${open}/${D.a.length} مفتوحة · ${busy} شغالة · آخر تحديث ${D.at || "—"}` }),
+    ...(D.a.some((c) => c.dg) ? [el("button", { class: "cc-alert live", onclick: goTile.dangers,
+      text: `🚨 خطر دلوقتي على: ${D.a.filter((c) => c.dg).map((c) => c.name).join("، ")} — دوس تشوف` })] : []),
+    ...((D.dl || []).length && !D.a.some((c) => c.dg) ? [el("button", { class: "cc-alert", onclick: goTile.dangers,
+      text: `⚠ خطر اتسجّل في آخر 7 أيام: ${D.dl.length} (آخرها ${D.dl[0][1]}) — دوس تشوف` })] : []),
+    el("div", { class: "ccards" }, D.a.map(ccard)),
     ...favBox(),
-    el("div", { class: "tiles" }, TILES.filter(([id]) => UI.tiles.includes(id)).map(([id, icon, label]) => tile(icon, label, goTile[id]))),
+    el("div", { class: "group", text: "كل حاجة تانية" }),
+    el("div", { class: "tiles small" }, TILES.filter(([id]) => UI.tiles.includes(id)).map(([id, icon, label]) => tile(icon, label, goTile[id]))),
     ...upcoming(),
     ...(D.g7 && D.g7.some(([, a, b]) => a + b > 0) ? [chart(D.g7)] : []),
     el("button", { class: "big danger", text: "⛔ وقف الكل", onclick: () => run("x-stop", "توقّف كل حاجة شغالة دلوقتي؟") }),
@@ -1038,14 +1048,14 @@ function allCmds() {
              ["🪙 اتبعني: ميزانية 5,000 دهب", "x-fll", "تسمح لاتبعني يصرف لحد 5,000 دهب في كل مرة؟"],
              ["🔄 بعد اتبعني: كمّل الكل", "x-flr"], ["🛡 بعد اتبعني: صفّر + درع", "x-flz", "تصفّر النسخ اللي كانت بتتبع وتحط درع؟"],
              ["⏰ مواعيد الحملات", "x-cday"], ["📱 الحسابات المحجوزة", "x-held"],
-             ["▶▶ افتح 3 مع بعض", "x-opna"], ["▶▶ افتح 5 مع بعض", "x-opnb"], ["➕ نسخة جديدة + حساب", "x-new"], ["🔁 نسخة جديدة: جرّب تاني بآخر بيانات", "x-nwa", "أعمل النسخة تاني بآخر بيانات كتبتها؟"], ["🔄 ريفرش أسماء الكل", "x-nms"], ["🔁 خيارات النقل", "x-mv"],
+             ["▶▶ افتح 3 مع بعض", "x-opna"], ["💪 افتح الكل حتى لو الجهاز اتضغط", "x-opf", "تفتح كل النسخ المقفولة من غير حد ومن غير ما تستنى الجهاز يهدى؟"], ["▶▶ افتح 5 مع بعض", "x-opnb"], ["➕ نسخة جديدة + حساب", "x-new"], ["🔁 نسخة جديدة: جرّب تاني بآخر بيانات", "x-nwa", "أعمل النسخة تاني بآخر بيانات كتبتها؟"], ["🔄 ريفرش أسماء الكل", "x-nms"], ["🔁 خيارات النقل", "x-mv"],
              ["📱 نسخ التليفون", "x-phl"], ["🎓 علّم البوت صورة", "x-teach"], ["📚 اللي اتعلّم", "x-tgt"]]),
     el("p", { class: "note", text: "أوامر قلعة واحدة جوّه القلعة نفسها: 🏰 تعديل قلعة ← القلعة ← الإعدادات ← الأوامر." }));
 }
 
 function reports() {
   app.append(el("h1", { text: "📊 الحالة والتقارير" }), el("hr"),
-    cmdGrid([["📊 الحالة", "x-stat"], ["📋 تقرير اليوم", "x-rep"], ["🛠 البوت صلّح إيه لوحده", "x-heal"], ["💰 كل الحسابات المفتوحة", "x-stall"],
+    cmdGrid([["📊 الحالة", "x-stat"], ["📋 تقرير اليوم", "x-rep"], ["🛠 البوت صلّح إيه لوحده", "x-heal"], ["⚡ كل نسخة واكلة قد إيه", "x-load"], ["💰 كل الحسابات المفتوحة", "x-stall"],
              ["📦 المحصّل", "x-gain"], ["⏱ الجدول والتايمرات", "x-tmr"], ["📈 المهام (24 س)", "x-task"],
              ["⚠ الأخطاء", "x-err"], ["🔖 النسخة", "x-ver"], ["💾 نسخة احتياطية", "x-bak"]]));
 }
@@ -1488,6 +1498,9 @@ function settings(c) {
                             ["↩ رجّعها مكانها بعد اتبعني", `x-flb-${n}`, "القلعة ترجع لمكانها القديم بنقل متقدم؟"], ["⏹ وقّف اتبعني", "x-flx"]]),
       cmdGroup("🛡 الحماية", [["🛡 حط درع", `x-sh-${n}`]], [["⏳ مدة الدرع", () => openSec("الدرع")]]),
       cmdGroup("🏗 المدينة", [["🏗 طابور المباني", `x-bd-${n}`], ["💸 صرف الموارد", `x-sp-${n}`]]),
+      cmdGroup("🎥 سجّلني وأنا بلعب", [["⏺ ابدأ التسجيل", `x-rcs-${n}`], ["⏹ وقّف واحفظ", `x-rcx-${n}`]]),
+      cmdGroup("⚡ أخف", [["⚡ إيه اللي هيتغير عشان تبقى أخف", `x-lt-${n}`],
+                          ["✅ طبّق (والنسخة مقفولة)", `x-lta-${n}`, `تطبّق إعدادات أخف على ${c.name}؟ (القديم بيتحفظ ويرجع بـ /light ${n} undo)`]]),
       cmdGroup("🔎 متابعة", [["⏱ مؤقتاته", `x-tm-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
                              ["🔍 الشاشة اتعرفت كـ إيه", `x-gc-${n}`]])], true),
     el("div", { class: "group", text: "الحساب" }),
