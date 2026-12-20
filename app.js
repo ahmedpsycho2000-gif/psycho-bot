@@ -63,10 +63,11 @@ const THEMES = {
 };
 const TILES = [["all", "⚔", "أوامر لكل القلاع"], ["turns", "🔄", "فتح بالدور"], ["reports", "📊", "الحالة والتقارير"],
                ["list", "🏰", "تعديل قلعة"], ["msgs", "📨", "الرسايل"], ["season", "🎪", "أحداث موسمية"],
-               ["dangers", "🛡", "سجل الخطر"], ["rank", "🏆", "مقارنة القلاع"]];
+               ["dangers", "🛡", "سجل الخطر"], ["rank", "🏆", "مقارنة القلاع"], ["daily", "📋", "المهام اليومية"]];
 const UI_KEY = "psy.ui";
-let UI = { theme: "gold", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank"], compact: false };
+let UI = { theme: "gold", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank", "daily"], compact: false };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem(UI_KEY) || "{}") }; } catch (e) { /* first time */ }
+if (!UI.dailyTile) { UI.tiles = [...UI.tiles.filter((t) => t !== "daily"), "daily"]; UI.dailyTile = 1; }   // «📋 المهام اليومية» once
 
 function applyUI() {
   const t = THEMES[UI.theme] || THEMES.gold, r = document.documentElement.style;
@@ -139,7 +140,7 @@ document.addEventListener("visibilitychange", () => {       // back to the app a
 // which the bar takes as its title
 const ROOTS = [["home", "🏠", "الرئيسية"], ["list", "🏰", "القلاع"], ["msgs", "📨", "الرسايل"],
                ["season", "🎪", "الأحداث"], ["general", "⚙", "الإعدادات"]];
-const UNDER = { castle: "list", all: "home", reports: "home", turns: "home", dangers: "home", rank: "home" };   // a page's tab
+const UNDER = { castle: "list", all: "home", reports: "home", turns: "home", dangers: "home", rank: "home", daily: "home" };   // a page's tab
 const bar = el("header", { class: "appbar" });
 const nav = el("nav", { class: "tabbar" });
 let forward = true;                                     // the slide's way
@@ -528,7 +529,7 @@ function bellBox() {
 function draw() {
   if (page !== "list") { const pb = document.getElementById("pickbar"); if (pb) pb.remove(); document.body.classList.remove("picking"); }
   app.replaceChildren();
-  ({ home, list, castle, msgs, all: allCmds, reports, general, season, turns, dangers, rank })[page]();
+  ({ home, list, castle, msgs, all: allCmds, reports, general, season, turns, dangers, rank, daily })[page]();
   frame();
   window.scrollTo(0, 0);
   backButton();
@@ -540,7 +541,7 @@ function home() {
   const open = D.a.filter((c) => c.open).length;
   const busy = D.a.filter((c) => c.job).length;
   const goTile = { all: () => go("all"), turns: () => go("turns"), reports: () => go("reports"), list: () => tapTab("list"),
-                   msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank") };
+                   msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank"), daily: () => go("daily") };
   const tile = (icon, label, to, cls) => el("button", { class: "tile" + (cls ? " " + cls : ""), onclick: to },
     el("span", { class: "tile-ic", text: icon }), el("span", { text: label }));
   // castle first: one card per castle (same opening path as the castles list)
@@ -1131,8 +1132,31 @@ function general() {
     el("p", { class: "note", text: "كل مفتاح بيتبعت للبوت لوحده، والبوت بيرد بالإعدادات بعد التغيير." }));
 }
 
+// ---------------------------------------------------------------- «📋 المهام اليومية» (accounts/daily.py, the user 2026-12-20)
+// the user's groups, each folding open with «X من Y مفعل»; a switch goes to the bot at once (x-dtf-<task>)
+const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "صندوق الدخول اليومي"], [2, "صناديق العاصفة والتنين والصقل"], [3, "صندوق الهدايا اللي عند الزرار"]]], ["🗂", "اعدادات المهام", [[4, "خوض المواجهات"], [5, "التبرع"], [6, "صنع أفخاخ"], [7, "شارات شرف الحلف"], [8, "معالجة الجنود الجرحى"], [9, "السحب المتقدم للأبطال"], [10, "التسجيل"], [11, "صفقات الحلف"], [12, "تدريب الجنود"], [13, "أمنية"]]], ["🚢", "الاستثمار", [[14, "السفينة والاستثمار"]]], ["🏪", "متجر الجمل", [[15, "متجر الجمل"]]], ["🧩", "اعدادات متفرقة", [[16, "زرار المساعدة كل ما يظهر"], [17, "زرار مساعدة الحلف كل ما يظهر"], [18, "نافذة تحديث اللعبة لو ظهرت"], [19, "المتمردين وجمع الموارد"], [20, "مشاهدة الإعلانات"], [21, "عاصفة الصحراء"], [22, "التبرع للقصر"]]]];
+function daily() {
+  const dy = D.dy || { b: [], o: [] };
+  app.append(el("h1", { text: "📋 المهام اليومية" }), el("p", { class: "sub", text: "مفتاح لكل مهمة — الجديد بيتضاف مهمة مهمة" }), el("hr"));
+  for (const [icon, title, tasks] of DAILY) {
+    const built = tasks.filter(([i]) => dy.b.includes(i));
+    const on = built.filter(([i]) => dy.o.includes(i)).length;
+    const soon = tasks.length - built.length;
+    const sum = built.length ? `${on} من ${built.length} مفعل` + (soon ? ` · ${soon} جايين` : "") : "لسه بتتبني";
+    app.append(section(icon, title, sum, tasks.map(([i, label]) => {
+      if (!dy.b.includes(i)) return row(label, "لسه بتتبني", el("span", { class: "sum", text: "⏳" }));
+      const c = el("input", { type: "checkbox" });
+      c.checked = dy.o.includes(i);
+      c.addEventListener("change", () => run("x-dtf-" + i));
+      return row(label, null, el("label", { class: "sw" }, c, el("span")));
+    }), false));
+  }
+  const nums = D.a.map((c) => [`▶ ${c.n}. ${c.name}`, `x-dy-${c.n}`]);
+  app.append(section("▶", "ابدأ المهام اليومية على قلعة", "", [cmdGrid(nums)], false));
+}
+
 // ---------------------------------------------------------------- «🔄 فتح بالدور» (accounts/turns.py)
-const JOBS = [["s", "💰 الإحصائيات"], ["d", "🎲 النرد"], ["k", "🏇 الفارس"], ["c", "⚔ الحملات"], ["r", "🌾 الإغارة"]];
+const JOBS = [["s", "💰 الإحصائيات"], ["t", "📋 المهام اليومية"], ["d", "🎲 النرد"], ["k", "🏇 الفارس"], ["c", "⚔ الحملات"], ["r", "🌾 الإغارة"]];
 const TURN_NEXT = { auto: "a", manual: "m" };
 const TURN_CLOSE = { done: "d", time: "t", either: "e", never: "v" };
 
