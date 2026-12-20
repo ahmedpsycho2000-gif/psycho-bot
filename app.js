@@ -643,11 +643,51 @@ function pickBar() {
       el("button", { class: "cmd danger", text: "⛔ وقّف", onclick: () => runMany("so", "⛔ وقّف اللي شغال", "النسخ تفضل مفتوحة.") }))));
 }
 
+// the castle page's top (the redesign 2026-12-20): what it is now — danger, open/closed, what runs on it, the shield
+// counting down — and its own four buttons, before any setting
+function liveHead(c) {
+  const n = c.n;
+  const chips = el("div", { class: "lh-chips" },
+    c.dg ? el("span", { class: "lh-chip danger", text: "🚨 خطر في آخر ربع ساعة" }) : null,
+    el("span", { class: "lh-chip" + (c.open ? " on" : ""), text: c.open ? "🟢 مفتوحة" : "⚪ مقفولة" }),
+    c.phone ? el("span", { class: "lh-chip warn", text: "✋ من غير صح البوت" }) : el("span", { class: "lh-chip", text: "🤖 البوت عليها" }),
+    c.sh_at ? el("span", { class: "lh-chip" }, "🛡 ", cd(c.sh_at, "")) : el("span", { class: "lh-chip", text: "🛡 مفيش درع معروف" }));
+  return el("div", { class: "livehead" + (c.dg ? " danger" : "") },
+    chips,
+    c.job ? el("div", { class: "lh-job", text: `⚙ شغال عليها: ${c.job}` }) : el("div", { class: "lh-job muted", text: "مفيش حاجة شغالة عليها دلوقتي" }),
+    c.pg ? el("div", { class: "lh-pg", text: c.pg }) : null,
+    cmdGrid([["▶ افتح", `x-op-${n}`], ["🔑 دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`],
+             ["⛔ وقّف", `x-so-${n}`, `توقّف كل اللي شغال على ${c.name}؟ (النسخة تفضل مفتوحة)`]]));
+}
+
+// «🔁 روتيناتها»: every routine of this castle as one on/off line (the same keys as their own sections: one save)
+function routinesBox(c) {
+  const ks = knightSum(c);
+  return section("🔁", "روتيناتها", [val(c, "phone") ? "✋ البوت مش عليها" : "🤖 البوت عليها",
+                                    val(c, "camp") ? "⚔ حملات" : "", val(c, "dice") ? "🎲 نرد" : ""].filter(Boolean).join(" · "), [
+    row("البوت عليها", "مقفول = إيدك عليها: مايفتحهاش ولا يقفلها ولا يشغّل روتين لوحده (الخطر بيوصلك)", invToggle(c, "phone")),
+    row("⚔ الحملات اليومية", null, toggle(c, "camp")),
+    row("🎲 النرد ومتجر لونا كل يوم", null, toggle(c, "dice")),
+    row("🏇 شرف الفارس", ks, el("button", { class: "cmd soft", text: "⚙", onclick: () => { tab = "ev"; draw(); } })),
+    row("🔄 تخصصه في «فتح بالدور»", jobsText(val(c, "jobs")), el("button", { class: "cmd soft", text: "⚙",
+        onclick: () => openSec("تخصصه") })),
+  ], true);
+}
+
+// a switch shown the other way round (on = the key false): «البوت عليها» is «phone» off
+function invToggle(c, key) {
+  const i = el("input", { type: "checkbox" });
+  i.checked = !val(c, key);
+  i.addEventListener("change", () => set(c, key, !i.checked, i.parentElement));
+  return el("label", { class: "sw" + (key in edits ? " changed" : "") }, i, el("span"));
+}
+
 function castle() {
   const c = cur;
   app.append(
     el("h1", { text: c.name }),
-    el("p", { class: "sub", text: `#${c.n}` }),
+    el("p", { class: "sub", text: `#${c.n}` + (c.gn && c.gn !== c.name ? ` · ${c.gn}` : "") }),
+    liveHead(c),
     el("hr"),
     // right to left: the first is on the right (the user, 2026-12-13: settings right, stats left)
     el("div", { class: "tabs" },
@@ -1476,6 +1516,7 @@ function settings(c) {
   if (c.s.mute > 0 && ![1, 3].includes(c.s.mute)) mutes.splice(1, 0, [c.s.mute, `مكتوم لحد ${c.mute_till || ""}`]);
   const n = c.n;
   app.append(
+    routinesBox(c),
     el("div", { class: "group", text: "الأساسية" }),
     section("📋", "بيانات الحساب", c.mail || "مفيش إيميل محفوظ", [
       row("الاسم", null, el("b", { text: c.name })),
@@ -1512,9 +1553,6 @@ function settings(c) {
       cmdGroup("🔎 متابعة", [["⏱ مؤقتاته", `x-tm-${n}`], ["⚙ كل إعداداته", `x-ac-${n}`],
                              ["🔍 الشاشة اتعرفت كـ إيه", `x-gc-${n}`]])], true),
     el("div", { class: "group", text: "الحساب" }),
-    section("🤖", "البوت عليها؟", c.phone ? "✋ لأ — إيدك عليها" : "✅ أيوه", [
-      row("شيل صح البوت (إيدك عليها)", "البوت ينساها: مايفتحهاش ولا يقفلها ولا يشغّل روتين لوحده. الخطر بيوصلك برضه", toggle(c, "phone")),
-    ]),
     section("🛡", "الدرع", (D.kinds[c.s.shield] || "زي العام"), [
       row("مدة الدرع", "لما البوت يحط درع على القلعة دي", choice(c, "shield", kinds)),
     ]),
@@ -1528,7 +1566,7 @@ function settings(c) {
     ]),
     section("🚚", "المستلم", ownSum(c), ownBox(c)),
     section("⚔", "الحملات", val(c, "camp") ? "في الجولة اليومية" : "مش عليه", [
-      row("الحملات اليومية عليه", null, toggle(c, "camp")),
+      row("الحملات اليومية عليه", "نفس مفتاح «روتيناتها» فوق", toggle(c, "camp")),
     ]),
     section("🔄", "تخصصه في «فتح بالدور»", jobsText(val(c, "jobs")), [jobsBox(c)]),
     el("div", { class: "group", text: "التنبيهات" }),
@@ -1650,6 +1688,7 @@ function saveNow() {
       for (const c of (who.n === 0 ? D.a : [who])) Object.assign(c.s, saved);
       edits = {};
       draw();
+      if (who.n !== 0 && D.a.length > 1) applyOthers(who, saved);
     });
   }
   if (!tg) {
@@ -1667,6 +1706,33 @@ function saveNow() {
   }
   tg.openTelegramLink("https://t.me/" + D.bot + "?start=" + code);
   setTimeout(() => tg.close(), 400);
+}
+
+// «طبّق على قلاع تانية» (the redesign 2026-12-20): the same changes, sent castle by castle the same way as one save
+function applyOthers(from, saved) {
+  const body = document.getElementById("sheet");
+  if (!body) return;
+  const picks = [];
+  const box = el("div", { class: "others" },
+    el("div", { class: "msg-text", text: "📋 تطبّق نفس التغييرات على قلاع تانية؟" }),
+    ...D.a.filter((c) => c.n !== from.n).map((c) => {
+      const i = el("input", { type: "checkbox" });
+      picks.push([i, c]);
+      return el("label", { class: "pick" }, i, ` #${c.n} ${c.name}`);
+    }),
+    el("button", { class: "cmd wide", text: "✅ طبّق على اللي اخترتهم", onclick: () => {
+      const to = picks.filter(([i]) => i.checked).map(([, c]) => c);
+      if (!to.length) return toast("اختار قلعة الأول");
+      const next = (k) => {
+        if (k >= to.length) return toast(`✔ اتطبّق على ${to.length} قلعة`);
+        talk("/start " + toStart(to[k].n, saved), null, (texts) => {
+          if (!texts.some((t) => t.startsWith("⚠"))) Object.assign(to[k].s, saved);
+          next(k + 1);
+        });
+      };
+      next(0);
+    } }));
+  body.append(box);
 }
 
 // ---------------------------------------------------------------- start

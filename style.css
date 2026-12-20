@@ -308,3 +308,16 @@ body.picking main { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
 .ccard.danger { border-color: #e53935; box-shadow: 0 0 0 2px rgba(229, 57, 53, .45) inset; }
 .cc-danger { color: #ff6b6b; font-weight: 700; font-size: .85em; }
 .cc-alert.live { background: #b71c1c; color: #fff; font-weight: 700; }
+
+/* the castle page's live top and «طبّق على قلاع تانية» (2026-12-20) */
+.livehead { border: 1px solid #2a2a2a; border-radius: 14px; padding: 10px 12px; margin: 8px 0 4px; background: #121212; }
+.livehead.danger { border-color: #c62828; background: #1d0d0d; }
+.lh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.lh-chip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #1e1e1e; color: #ccc; }
+.lh-chip.on { background: #12321b; color: #7be495; }
+.lh-chip.warn { background: #3a2b0c; color: #ffcc66; }
+.lh-chip.danger { background: #c62828; color: #fff; font-weight: 700; }
+.lh-job { font-size: 14px; margin: 2px 0; }
+.lh-job.muted, .lh-pg { color: #888; font-size: 12px; }
+.others { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.others .pick { display: flex; align-items: center; gap: 8px; font-size: 14px; }
