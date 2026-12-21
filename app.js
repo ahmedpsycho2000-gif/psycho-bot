@@ -1134,7 +1134,7 @@ function general() {
 
 // ---------------------------------------------------------------- «📋 المهام اليومية» (accounts/daily.py, the user 2026-12-20)
 // the user's groups, each folding open with «X من Y مفعل»; a switch goes to the bot at once (x-dtf-<task>)
-const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "صندوق الدخول اليومي"], [2, "صناديق العاصفة والتنين والصقل"], [3, "صندوق الهدايا اللي عند الزرار"]]], ["🗂", "اعدادات المهام", [[4, "خوض المواجهات"], [5, "التبرع"], [6, "صنع أفخاخ"], [7, "شارات شرف الحلف"], [8, "معالجة الجنود الجرحى"], [9, "السحب المتقدم للأبطال"], [10, "التسجيل"], [11, "صفقات الحلف"], [12, "تدريب الجنود"], [13, "أمنية"]]], ["🚢", "الاستثمار", [[14, "السفينة والاستثمار"]]], ["🏪", "متجر الجمل", [[15, "متجر الجمل"]]], ["🧩", "اعدادات متفرقة", [[16, "زرار المساعدة كل ما يظهر"], [17, "زرار مساعدة الحلف كل ما يظهر"], [18, "نافذة تحديث اللعبة لو ظهرت"], [19, "المتمردين وجمع الموارد"], [20, "مشاهدة الإعلانات"], [21, "عاصفة الصحراء"], [22, "التبرع للقصر"]]]];
+const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "📅 صندوق الدخول اليومي (التسجيل)"], [2, "🏜 صناديق الحدث (العاصفة / التنين / الصقل)"], [3, "🎁 صناديق المهام اليومية (آخر الجولة + كل دخلة)"], [4, "🎁 صندوق الهدايا (HOT!)"]]], ["🗂", "اعدادات المهام", [[5, "⚔ خوض المواجهات (تمشيط كامل)"], [6, "🏛 التبرع (للقصر — لؤلؤ مرة)"], [7, "🪤 صنع أفخاخ (الحرفي البارع، كل 24 ساعة)"], [8, "شارات شرف الحلف"], [9, "🏥 معالجة الجنود الجرحى (عالج بالموارد، بعد المتمردين)"], [10, "🦸 السحب المتقدم للأبطال (المجاني + صندوق استلام)"], [11, "🤝 صفقات الحلف (1 حديد × 3، أي عضو)"], [12, "⚔ تدريب الجنود (~600 في كل معسكر فاضي + جمع ✓)"], [13, "⛲ أمنية (كل المجانية)"]]], ["🚢", "الاستثمار", [[14, "🚢 السفينة والاستثمار (دهب — يبدأ مقفول)"]]], ["🏪", "متجر الجمل", [[15, "🐫 متجر الجمل (موارد + تسريع بالدهب + جواهر)"]]], ["🧩", "اعدادات متفرقة", [[16, "🤲 مساعدة الحلف كل ما تظهر (زرار «مساعدة»، كل النسخ)"], [17, "نافذة تحديث اللعبة لو ظهرت"], [18, "⚔ المتمردين (أعلى مستوى، لحد 10 أو الطاقة تخلص)"], [19, "🌾 جمع الموارد (حبوب / خشب / حديد، بعد الصفقات)"], [20, "📺 مشاهدة الإعلانات (الـ 10 بتوع اليوم)"], [21, "🐪 عاصفة الصحراء (المهام الشخصية + استلام اللي خلص)"], [22, "🤝 التبرع للحلف (موارد، ضغطة طويلة)"]]]];
 function daily() {
   const dy = D.dy || { b: [], o: [] };
   app.append(el("h1", { text: "📋 المهام اليومية" }), el("p", { class: "sub", text: "مفتاح لكل مهمة — الجديد بيتضاف مهمة مهمة" }), el("hr"));
@@ -1148,11 +1148,90 @@ function daily() {
       const c = el("input", { type: "checkbox" });
       c.checked = dy.o.includes(i);
       c.addEventListener("change", () => run("x-dtf-" + i));
-      return row(label, null, el("label", { class: "sw" }, c, el("span")));
+      const sw = row(label, null, el("label", { class: "sw" }, c, el("span")));
+      if (label.startsWith("⛲")) {                     // «نوع الأمنية»: x-dwk-0 wheat / 1 wood / 2 iron
+        const kinds = ["🌾 قمح", "🪵 خشب", "⛏ حديد"].map((t, k) => [(dy.wk === k ? "✅ " : "") + t, "x-dwk-" + k]);
+        return el("div", {}, sw, cmdGrid(kinds));
+      }
+      if (label.startsWith("⚔ المتمردين")) {           // the formation: x-drf-1..5
+        const forms = [1, 2, 3, 4, 5].map((n) => [(dy.rf === n ? "✅ " : "") + "تشكيلة " + n, "x-drf-" + n]);
+        return el("div", {}, sw, cmdGrid(forms));
+      }
+      if (label.startsWith("🐫")) {                     // «🐫 متجر الجمل»: its things with a tick each, and the gem packs
+        return el("div", {}, sw,
+          el("button", { class: "cmd wide", text: "🐫 حاجات المتجر — علّم على اللي يشتريه", onclick: camelGoods }),
+          cmdGrid([[((dy.cm || [])[0] ? "✅ " : "⛔ ") + "كروت الجواهر من الشنطة لو الجواهر خلصت", "x-dcm-0"]]));
+      }
+      if (label.startsWith("🌾 جمع الموارد")) {         // the tiles' level: x-dgl-1..9
+        const lv = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [(dy.gl === n ? "✅ " : "") + "مستوى " + n, "x-dgl-" + n]);
+        return el("div", {}, sw, cmdGrid(lv));
+      }
+      if (label.startsWith("🚢")) {                     // «🚢 السفينة»: x-dsd-N route, x-dsg-N gold
+        const days = [1, 7, 14, 30].map((n, k) => [(dy.sd === k ? "✅ " : "") + n + " يوم", "x-dsd-" + k]);
+        const gold = ["30K", "20K", "10K", "5K"].map((g, k) => [(dy.sg === k ? "✅ " : "") + g + " دهب", "x-dsg-" + k]);
+        return el("div", {}, sw, cmdGrid(days), cmdGrid(gold));
+      }
+      return sw;
     }), false));
   }
   const nums = D.a.map((c) => [`▶ ${c.n}. ${c.name}`, `x-dy-${c.n}`]);
   app.append(section("▶", "ابدأ المهام اليومية على قلعة", "", [cmdGrid(nums)], false));
+}
+
+// «متجر الجمل»'s things (accounts/camel_goods.py): the groups with their counts («/cameldata»), one opened at a time
+// («/cameldata hero»: its pictures, names and switches), like the user's own example (2026-12-21)
+async function camelAsk(text) {
+  try { const r = await relaySend(text); return r && r.data; } catch (e) { return null; }
+}
+async function camelSay(text) {
+  try { return (await relaySend(text)).texts[0] || ""; } catch (e) { toast("⚠ ما اتغيرتش — البرنامج ما ردش."); return ""; }
+}
+async function camelGoods() {
+  if (!relayOn()) return run("x-dcg");
+  const body = sheet("⏳ بجيب حاجات المتجر...");
+  const got = await camelAsk("/cameldata");
+  if (!got || !got.groups) return body.replaceChildren(el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." }));
+  body.replaceChildren(...got.groups.map((g) => {
+    const box = el("div", { class: "goods" });
+    const sum = el("span", { class: "sum" });
+    const all = el("button", { class: "link" });
+    const count = () => { sum.textContent = `${g.on} / ${g.of}`; all.textContent = g.on === g.of ? "إلغاء التحديد" : "تحديد الكل"; };
+    const fill = async () => {
+      box.replaceChildren(el("p", { class: "wait", text: "⏳" }));
+      const d = await camelAsk("/cameldata " + g.k);
+      if (!d || !d.goods) return box.replaceChildren(el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." }));
+      box.replaceChildren(...d.goods.map((t) => {
+        const b = el("button", { class: "good" + (t.b ? " on" : "") },
+          t.p ? el("img", { src: "data:image/jpeg;base64," + t.p, alt: "" }) : null, el("span", { text: t.n }));
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          const said = await camelSay("/daily جمل " + t.i);
+          b.disabled = false;
+          if (!said) return;
+          const on = said.includes("✅");
+          if (on !== b.classList.contains("on")) g.on += on ? 1 : -1;
+          b.classList.toggle("on", on);
+          count();
+        });
+        return b;
+      }));
+    };
+    all.addEventListener("click", async () => {
+      const on = g.on !== g.of;
+      if (!await camelSay(`/daily جمل ق ${g.k} ${on ? "كله" : "ولا"}`)) return;
+      g.on = on ? g.of : 0;
+      box.querySelectorAll(".good").forEach((b) => b.classList.toggle("on", on));
+      count();
+    });
+    const head = el("button", { class: "link name", text: "◂ " + g.n });
+    head.addEventListener("click", () => {
+      const open = box.classList.toggle("open");
+      head.textContent = (open ? "▾ " : "◂ ") + g.n;
+      if (open) fill();
+    });
+    count();
+    return el("div", {}, el("div", { class: "row" }, head, sum, all), box);
+  }));
 }
 
 // ---------------------------------------------------------------- «🔄 فتح بالدور» (accounts/turns.py)
