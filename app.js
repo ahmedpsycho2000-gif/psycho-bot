@@ -1174,6 +1174,23 @@ function daily() {
       return sw;
     }), false));
   }
+  const q = D.dq || { o: 0, t: ["02:30", "12:00", "22:00"], n: 5, c: [], r: 0 };                                       // «🗓 الجدول» (gui/daily_sched.py): x-dqa-0 on/off, -1 now, -2 stop
+  if (q) {
+    const c = el("input", { type: "checkbox" });
+    c.checked = !!q.o;
+    c.addEventListener("change", () => run("x-dqa-0"));
+    const many = [[1, "1"], [3, "3"], [5, "5"], [8, "8"], [0, "كلهم مرة واحدة"]].map(([n, t]) => [(q.n === n ? "✅ " : "") + (n ? t + " مع بعض" : t), "x-dqn-" + n]);
+    const castles = D.a.map((a) => [(q.c.includes(a.n) ? "✅ " : "⬜ ") + `${a.n}. ${a.name}`, "x-dqc-" + a.n]);
+    const at = el("input", { type: "text", value: q.t.join(" "), dir: "ltr" });
+    const save = el("button", { class: "cmd wide", text: "⏰ احفظ المواعيد", onclick: () => relayOn()
+      ? talk("/daily جدول مواعيد " + at.value.trim(), "dq-times") : toast("ابعتها في الشات: /daily جدول مواعيد 2:30 12:00 22:00") });
+    app.append(section("🗓", "الجدول (لوحده كل يوم)", (q.o ? "شغال" : "مقفول") + (q.r ? " · جولة شغالة" : ""), [
+      row("شغّل الجدول", "⏰ " + q.t.join(" · ") + " (في الصيفي بعدها بساعة)", el("label", { class: "sw" }, c, el("span"))),
+      el("div", {}, at, save),
+      cmdGrid([["▶ جولة دلوقتي", "x-dqa-1"], ["⏹ وقّف الجولة", "x-dqa-2"]]),
+      el("div", { class: "sum", text: "👥 يخلص كام قلعة مع بعض، وبعدين يفتح اللي بعدهم:" }), cmdGrid(many),
+      el("div", { class: "sum", text: "🏰 القلاع:" }), cmdGrid(castles)], false));
+  }
   const nums = D.a.map((c) => [`▶ ${c.n}. ${c.name}`, `x-dy-${c.n}`]);
   app.append(section("▶", "ابدأ المهام اليومية على قلعة", "", [cmdGrid(nums)], false));
 }
