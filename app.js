@@ -1070,7 +1070,7 @@ function run(code, ask, after) {
 }
 
 // commands that work on an open copy: a closed one asks first
-const NEEDS_OPEN = /^x-(rd|nm|sc|dv|cp|sh|st|bd|sp|gc|ys|ks|yf)-\d+$/;
+const NEEDS_OPEN = /^x-(lcs|rd|nm|sc|dv|cp|sh|st|bd|sp|gc|ys|ks|yf)-\d+$/;
 function cmdGrid(items) {
   return el("div", { class: "grid" }, items.map(([label, code, ask]) => {
     const n = +(String(code).match(/-(\d+)$/) || [])[1];
@@ -1402,6 +1402,11 @@ function season() {
       cmdGrid([["▶▶ ابدأ على كل النسخ المفتوحة", "x-yall", "تبدأ النرد على كل النسخ المفتوحة؟"],
                ["⏹ وقّف النرد للكل", "x-ystop"], ["🎲 حساب معيّن", "x-ylist"]]),
     ], true),
+    section("🎴", "بطاقات الحظ (البينجو)", "لحد 110,000 دهب للقلعة", [
+      el("p", { class: "note", text: "اختار القلعة: 5 مرات بـ 20,000 و 5 بـ 2,000 دهب، ويخدش كل البطاقات. الدولار عمره ما يضغط عليه." }),
+      cmdGrid([...D.a.map((a) => [`🎴 ${a.n}. ${a.name}`, `x-lcs-${a.n}`, `#${a.n} ${a.name}: يصرف لحد 110,000 دهب (الناقص من الشنطة)؟`]),
+               ["⏹ وقّف بطاقات الحظ", "x-lcoff"]]),
+    ], false),
     section("🏇", "شرف الفارس", "", [...knightRows(c, true), cmdGrid([["🏇 ابدأ / وقّف لحساب", "x-klist"]])], true),
     el("p", { class: "note", text: "اللي تغيّره هنا بيتحط على كل الحسابات لما تدوس «طبّق»، واللي تسيبه زي ما هو كل حساب بيفضل على اختياره. وكل قلعة ليها نفس الاختيارات في صفحتها تحت «🎪 أحداث موسمية»." }),
   );
@@ -1688,6 +1693,9 @@ function events(c) {
       cmdGrid([["▶ ابدأ النرد", `x-ys-${n}`], ["⏹ وقّف النرد", `x-yx-${n}`],
                ["🎓 جولة تجربة مجانية", `x-yf-${n}`], ["🎲 قايمة النرد", `x-yt-${n}`]]),
     ], true),
+    section("🎴", "بطاقات الحظ (البينجو)", "لحد 110,000 دهب", [
+      cmdGrid([["▶ ابدأ البطاقات", `x-lcs-${n}`, "يصرف لحد 110,000 دهب على القلعة دي (الناقص من الشنطة)؟"], ["⏹ وقّف البطاقات", `x-lcx-${n}`]]),
+    ], false),
     section("🏇", "شرف الفارس", knightSum(c), [
       ...knightRows(c, false),
       cmdGrid([["▶ ابدأ الفارس", `x-ks-${n}`], ["⏹ وقّف الفارس", `x-kx-${n}`], ["🏇 قايمة الفارس", `x-kn-${n}`]]),
