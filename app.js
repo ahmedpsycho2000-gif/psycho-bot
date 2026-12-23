@@ -1174,19 +1174,22 @@ function daily() {
       return sw;
     }), false));
   }
-  const q = D.dq || { o: 0, t: ["02:30", "12:00", "22:00"], n: 5, c: [], r: 0 };                                       // «🗓 الجدول» (gui/daily_sched.py): x-dqa-0 on/off, -1 now, -2 stop
+  const q = D.dq || { o: 0, t: ["02:30", "12:00", "22:00"], n: 5, c: [], r: 0, m: 10 };                                       // «🗓 الجدول» (gui/daily_sched.py): x-dqa-0 on/off, -1 now, -2 stop
   if (q) {
     const c = el("input", { type: "checkbox" });
     c.checked = !!q.o;
     c.addEventListener("change", () => run("x-dqa-0"));
     const many = [[1, "1"], [3, "3"], [5, "5"], [8, "8"], [0, "كلهم مرة واحدة"]].map(([n, t]) => [(q.n === n ? "✅ " : "") + (n ? t + " مع بعض" : t), "x-dqn-" + n]);
+    const mins = [[10, "10 دقايق"], [15, "15 دقيقة"], [20, "20 دقيقة"], [0, "من غير حد"]].map(([n, t]) => [(q.m === n ? "✅ " : "") + t, "x-dqm-" + n]);
+    const hours = [2, 3, 4].map((n) => [`⏰ كل ${n} ساعات`, "x-dqh-" + n]);
     const castles = D.a.map((a) => [(q.c.includes(a.n) ? "✅ " : "⬜ ") + `${a.n}. ${a.name}`, "x-dqc-" + a.n]);
     const at = el("input", { type: "text", value: q.t.join(" "), dir: "ltr" });
     const save = el("button", { class: "cmd wide", text: "⏰ احفظ المواعيد", onclick: () => relayOn()
       ? talk("/daily جدول مواعيد " + at.value.trim(), "dq-times") : toast("ابعتها في الشات: /daily جدول مواعيد 2:30 12:00 22:00") });
     app.append(section("🗓", "الجدول (لوحده كل يوم)", (q.o ? "شغال" : "مقفول") + (q.r ? " · جولة شغالة" : ""), [
       row("شغّل الجدول", "⏰ " + q.t.join(" · ") + " (في الصيفي بعدها بساعة)", el("label", { class: "sw" }, c, el("span"))),
-      el("div", {}, at, save),
+      el("div", {}, at, save), cmdGrid(hours),
+      el("div", { class: "sum", text: "⏱ أقصى وقت في القلعة (اللي ما لحقوش يبدأ بيه الجولة الجاية):" }), cmdGrid(mins),
       cmdGrid([["▶ جولة دلوقتي", "x-dqa-1"], ["⏹ وقّف الجولة", "x-dqa-2"]]),
       el("div", { class: "sum", text: "👥 يخلص كام قلعة مع بعض، وبعدين يفتح اللي بعدهم:" }), cmdGrid(many),
       el("div", { class: "sum", text: "🏰 القلاع:" }), cmdGrid(castles)], false));
@@ -1423,6 +1426,16 @@ function season() {
       el("p", { class: "note", text: "اختار القلعة: 5 مرات بـ 20,000 و 5 بـ 2,000 دهب، ويخدش كل البطاقات. الدولار عمره ما يضغط عليه." }),
       cmdGrid([...D.a.map((a) => [`🎴 ${a.n}. ${a.name}`, `x-lcs-${a.n}`, `#${a.n} ${a.name}: يصرف لحد 110,000 دهب (الناقص من الشنطة)؟`]),
                ["⏹ وقّف بطاقات الحظ", "x-lcoff"]]),
+    ], false),
+    section("🐪", "رعي الجمل", "الجمال لحد قدام الهدف، من غير دهب", [
+      el("p", { class: "note", text: "1) القلاع (دوسة تضيف ودوسة تشيل)" }),
+      cmdGrid([...D.a.map((a) => [`🏰 ${a.n}. ${a.name}`, `x-cmn-${a.n}`]), ["الكل / ولا واحدة", "x-cma"]]),
+      el("p", { class: "note", text: "2) الهدف وكروت السرعة لكل مسيرة" }),
+      cmdGrid([["🎯 جلفار", "x-cmtj"], ["🎯 الفسطاط", "x-cmtf"], ["🎯 القصر الملكي", "x-cmtp"],
+               ["من غير كروت", "x-cmc-0"], ["3 كروت", "x-cmc-3"], ["6 كروت", "x-cmc-6"], ["12 كارت", "x-cmc-12"],
+               ["🚚 انقلهم على الخط (آه / لأ)", "x-cmm"]]),
+      el("p", { class: "note", text: "3) الجمال بتقف قبل الهدف بحوالي 20 خانة، وإنت اللي تدخّلها. النقل بنقل متقدم من الشنطة أو 43,200 شارة للقلعة." }),
+      cmdGrid([["📋 اختياراتي", "x-cml"], ["▶ ابدأ", "x-cmg", "تبدأ رعي الجمل بالاختيارات اللي عملتها؟"], ["📍 وصلوا فين", "x-cms"], ["⏹ وقّف", "x-cmx"]]),
     ], false),
     section("🏇", "شرف الفارس", "", [...knightRows(c, true), cmdGrid([["🏇 ابدأ / وقّف لحساب", "x-klist"]])], true),
     el("p", { class: "note", text: "اللي تغيّره هنا بيتحط على كل الحسابات لما تدوس «طبّق»، واللي تسيبه زي ما هو كل حساب بيفضل على اختياره. وكل قلعة ليها نفس الاختيارات في صفحتها تحت «🎪 أحداث موسمية»." }),
