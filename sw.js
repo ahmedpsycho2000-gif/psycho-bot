@@ -1,8 +1,8 @@
 // The phone app's worker (2026-12-14): the page's own files from the network first, the last copy when offline,
 // and a tap on a notification opens the app. It never sees the castles: they live in the page's «#» / storage.
 "use strict";
-const SHELL = "psy-shell-v4";
-const FILES = ["./", "./index.html", "./app.js", "./style.css", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+const SHELL = "psy-shell-v5";
+const FILES = ["./", "./index.html", "./app.js", "./city.js", "./style.css", "./city.webp", "./readex-arabic.woff2", "./readex-latin.woff2", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

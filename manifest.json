@@ -6,8 +6,8 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "shortcuts": [
     {"name": "⛔ وقف الكل", "short_name": "وقف الكل", "url": "./index.html?go=stop", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
     {"name": "📨 الرسايل", "short_name": "الرسايل", "url": "./index.html?go=msgs", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},

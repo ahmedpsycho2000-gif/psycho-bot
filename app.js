@@ -13,7 +13,7 @@ let D = null;            // what the bot sent
 let page = "home";       // home | list | castle | msgs | all | reports | general | season | turns
 let back = [];           // the pages to go back to
 let cur = null;          // the castle open now
-let tab = "set";         // set | ev (the seasonal events) | stats
+let tab = "home";        // home (the living castle) | set | ev (the seasonal events) | stats | log
 let only = 0;            // «📨 الرسايل»: 0 = all castles, else one castle's number
 let edits = {};          // key -> new value, for the castle open now
 
@@ -54,28 +54,25 @@ function fmt(m) { return m == null ? "—" : `${m}M`; }
 // ---------------------------------------------------------------- pages
 // ---------------------------------------------------------------- «🎨 شكل التطبيق» (2026-12-14: «اعمله custmoise»)
 // kept on this phone only (localStorage), nothing goes to the app
-const THEMES = {
-  gold: ["دهبي", "#ffc928", "#fff3a8, #ffd54a 28%, #e8a90c 52%, #ffdf6e 74%, #c98a00", "255, 201, 40"],
-  blue: ["أزرق", "#4fc3ff", "#d6f3ff, #7fd4ff 28%, #1f9be8 52%, #8fdcff 74%, #1676c2", "79, 195, 255"],
-  red: ["أحمر", "#ff5d5d", "#ffd0c8, #ff8a7a 28%, #e8332a 52%, #ff9a8a 74%, #b31e1e", "255, 93, 93"],
-  green: ["أخضر", "#3ddc84", "#d4ffe6, #79f0ad 28%, #1fb866 52%, #8ff5bc 74%, #138a4b", "61, 220, 132"],
-  purple: ["بنفسجي", "#b98cff", "#eadcff, #c9a6ff 28%, #8a55f0 52%, #d2b5ff 74%, #6533c2", "185, 140, 255"],
+const THEMES = {                                        // name -> its colour by day, by night
+  blue: ["أزرق", "#2356a8", "#6fa3f5"], gold: ["دهبي", "#8a5a00", "#ffcf6b"], green: ["أخضر", "#137a49", "#4fd08f"],
+  red: ["أحمر", "#a8261b", "#ff8a7a"], purple: ["بنفسجي", "#6533c2", "#b98cff"],
 };
-const TILES = [["all", "⚔", "أوامر لكل القلاع"], ["turns", "🔄", "فتح بالدور"], ["reports", "📊", "الحالة والتقارير"],
-               ["list", "🏰", "تعديل قلعة"], ["msgs", "📨", "الرسايل"], ["season", "🎪", "أحداث موسمية"],
-               ["dangers", "🛡", "سجل الخطر"], ["rank", "🏆", "مقارنة القلاع"], ["daily", "📋", "المهام اليومية"]];
+const TILES = [["all", "swords", "أوامر لكل القلاع"], ["turns", "turn", "فتح بالدور"], ["reports", "chart", "الحالة والتقارير"],
+               ["list", "grid", "تعديل قلعة"], ["msgs", "mail", "الرسايل"], ["season", "cal", "أحداث موسمية"],
+               ["dangers", "shield", "سجل الخطر"], ["rank", "cup", "مقارنة القلاع"], ["daily", "log", "المهام اليومية"]];
 const UI_KEY = "psy.ui";
-let UI = { theme: "gold", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank", "daily"], compact: false };
+let UI = { look: "day", accent: "blue", friend: "cam", friendName: "", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank", "daily"], compact: false };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem(UI_KEY) || "{}") }; } catch (e) { /* first time */ }
 if (!UI.dailyTile) { UI.tiles = [...UI.tiles.filter((t) => t !== "daily"), "daily"]; UI.dailyTile = 1; }   // «📋 المهام اليومية» once
 
 function applyUI() {
-  const t = THEMES[UI.theme] || THEMES.gold, r = document.documentElement.style;
-  r.setProperty("--accent", t[1]);
-  r.setProperty("--gold", `linear-gradient(135deg, ${t[2]} 100%)`);
-  r.setProperty("--line", `rgba(${t[3]}, .38)`);
-  r.setProperty("--gold-soft", `rgba(${t[3]}, .14)`);
-  r.setProperty("--glow", `rgba(${t[3]}, .35)`);
+  const t = THEMES[UI.accent] || THEMES.blue, night = isNight();
+  document.documentElement.style.setProperty("--accent", t[night ? 2 : 1]);
+  document.documentElement.classList.toggle("night", night);
+  const bg = night ? "#141b29" : "#ffffff", meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", bg);
+  if (tg) try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); } catch (e) { /* old Telegram */ }
   document.body.classList.toggle("calm", UI.motion === "off");
   document.body.classList.toggle("soft-motion", UI.motion === "soft");
   document.body.classList.toggle("compact", !!UI.compact);
@@ -104,21 +101,22 @@ function uiBox() {
     });
     return sel;
   };
-  const colours = el("div", { class: "swatches" }, Object.entries(THEMES).map(([id, [name, hex]]) =>
-    el("button", { class: "swatch" + (UI.theme === id ? " on" : ""), title: name, style: `background:${hex}`,
-                   onclick: () => { setUI("theme", id); buzz(); draw(); } })));
+  const colours = el("div", { class: "swatches" }, Object.entries(THEMES).map(([id, [name, day, nightHex]]) =>
+    el("button", { class: "swatch" + (UI.accent === id ? " on" : ""), title: name, "aria-label": name, style: `background:${isNight() ? nightHex : day}`,
+                   onclick: () => { setUI("accent", id); buzz(); draw(); } })));
   const tiles = el("div", { class: "chips" }, TILES.map(([id, icon, label]) => {
     const on = UI.tiles.includes(id);
-    return el("button", { class: "chip" + (on ? " on" : ""), text: `${icon} ${label}`, onclick: () => {
+    return el("button", { class: "chip" + (on ? " on" : ""), text: label, onclick: () => {
       setUI("tiles", on ? UI.tiles.filter((x) => x !== id) : [...UI.tiles, id]); buzz(); draw(); } });
   }));
-  return section("🎨", "شكل التطبيق", `${(THEMES[UI.theme] || THEMES.gold)[0]} · ${UI.motion === "off" ? "من غير حركة" : "بحركة"}`, [
+  return section("🎨", "شكل التطبيق", `${isNight() ? "ليل" : "نهار"} · ${UI.motion === "off" ? "من غير حركة" : "بحركة"}`, [
+    row("نهار أو ليل", null, pick("look", [["day", "نهار"], ["night", "ليل"], ["auto", "زي الموبايل"]])),
     row("اللون", null, null), colours,
     row("حجم الكلام", null, pick("size", [[0.9, "صغير"], [1, "عادي"], [1.1, "كبير"], [1.2, "كبير قوي"]])),
     row("الحركات", null, pick("motion", [["on", "شغالة"], ["soft", "خفيفة"], ["off", "مقفولة"]])),
     row("الاهتزاز مع اللمس", null, pick("buzz", [[true, "شغال"], [false, "مقفول"]])),
     row("التحديث المباشر", "بيجيب الحالة من البرنامج متشفّرة وهو مفتوح", pick("live", [[0, "مقفول"], [2, "كل 2 دقيقة"], [5, "كل 5 دقايق"], [10, "كل 10 دقايق"]])),
-    row("يفتح على", null, pick("start", ROOTS.map(([id, icon, label]) => [id, `${icon} ${label}`]))),
+    row("يفتح على", null, pick("start", ROOTS.map(([id, , label]) => [id, label]))),
     row("كروت القلاع", null, pick("compact", [[false, "كبيرة"], [true, "صغيرة"]])),
     row("مربعات الرئيسية", "دوس عشان تظهر أو تختفي", null), tiles,
   ], false);
@@ -138,8 +136,8 @@ document.addEventListener("visibilitychange", () => {       // back to the app a
 // ---------------------------------------------------------------- the app's frame (2026-12-14: «حاسه web app اوي»)
 // a fixed bar on top (title + back), five tabs at the bottom, pages that slide in; the pages draw their own «h1»,
 // which the bar takes as its title
-const ROOTS = [["home", "🏠", "الرئيسية"], ["list", "🏰", "القلاع"], ["msgs", "📨", "الرسايل"],
-               ["season", "🎪", "الأحداث"], ["general", "⚙", "الإعدادات"]];
+const ROOTS = [["home", "home", "الرئيسية"], ["list", "grid", "القلاع"], ["msgs", "mail", "الرسايل"],
+               ["season", "cal", "الأحداث"], ["general", "set", "الإعدادات"]];
 const UNDER = { castle: "list", all: "home", reports: "home", turns: "home", dangers: "home", rank: "home", daily: "home" };   // a page's tab
 const bar = el("header", { class: "appbar" });
 const nav = el("nav", { class: "tabbar" });
@@ -179,17 +177,20 @@ function frame() {
     h.remove();
     if (hr) hr.remove();
   }
+  document.body.classList.toggle("bare", page === "home" || page === "castle");     // these two have their own top
+  document.body.classList.toggle("on-castle", page === "castle");
   const root = !back.length;
   const live = relayOn() ? el("span", { class: "bar-side live" + (RL.src && RL.src.readyState === 1 ? " on" : ""),
                                          title: "متوصل بالبرنامج", text: "مباشر" }) : el("span", { class: "bar-side" });
   bar.replaceChildren(
-    root || tg ? el("span", { class: "bar-side" }) : el("button", { class: "bar-back", text: "→", onclick: () => { buzz(); goBack(); } }),
+    root || tg ? el("span", { class: "bar-side" }) : el("button", { class: "bar-back", "aria-label": "رجوع", onclick: () => { buzz(); goBack(); } }, ic("right")),
     el("div", { class: "bar-title", text: title }),
     live);
   const on = UNDER[page] || page;
-  nav.replaceChildren(...ROOTS.map(([id, icon, label]) =>
-    el("button", { class: "tab" + (id === on ? " on" : ""), "data-id": id, onclick: () => tapTab(id) },
-      el("span", { class: "tab-ic", text: icon }), el("span", { class: "tab-lbl", text: label }))));
+  const tabs = page === "castle" ? CTABS : ROOTS, here = page === "castle" ? tab : on;        // a castle has its own five
+  nav.replaceChildren(...tabs.map(([id, icon, label]) =>
+    el("button", { class: "tab" + (id === here ? " on" : ""), "data-id": id, onclick: () => (page === "castle" ? castleTab(id) : tapTab(id)) },
+      el("span", { class: "tab-ic" }, ic(icon)), el("span", { class: "tab-lbl", text: label }))));
   if (page === "msgs") markRead();
   badge();
   countUp();
@@ -329,7 +330,7 @@ function chart(g7) {
     const scale = (base - top) / max, hr = raid * scale, hc = camp * scale;
     const g = svgEl("g", { class: "chart-col" });
     const b1 = bar(x, base, hr, "var(--accent)", !hc);
-    const b2 = bar(x, base - hr - (hr && hc ? 2 : 0), hc, "#5aa9ff", true);   // a 2px gap between the two
+    const b2 = bar(x, base - hr - (hr && hc ? 2 : 0), hc, "var(--second)", true);   // a 2px gap between the two
     if (b1) g.append(b1);
     if (b2) g.append(b2);
     if (i === g7.length - 1 || i === best) {          // the numbers on today and the best day only
@@ -349,7 +350,7 @@ function chart(g7) {
   return el("div", { class: "chart" },
     el("div", { class: "chart-head" }, el("b", { text: "📦 المحصّل آخر 7 أيام" }), el("span", { text: `${Math.round(week)}M خشب + قمح` })),
     el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--accent)" }), "الإغارة"),
-                                   el("span", {}, el("i", { style: "background:#5aa9ff" }), "الحملات")),
+                                   el("span", {}, el("i", { style: "background:var(--second)" }), "الحملات")),
     svg, tip);
 }
 
@@ -536,41 +537,22 @@ function draw() {
   saveButton();
 }
 
-// the home: the castles at a glance, then what is done every day
+// the home (city.js draws the castles): every castle as a piece of its city, then the everyday things
 function home() {
-  const open = D.a.filter((c) => c.open).length;
-  const busy = D.a.filter((c) => c.job).length;
   const goTile = { all: () => go("all"), turns: () => go("turns"), reports: () => go("reports"), list: () => tapTab("list"),
                    msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank"), daily: () => go("daily") };
-  const tile = (icon, label, to, cls) => el("button", { class: "tile" + (cls ? " " + cls : ""), onclick: to },
-    el("span", { class: "tile-ic", text: icon }), el("span", { text: label }));
-  // castle first: one card per castle (same opening path as the castles list)
-  const ccard = (c) => el("button", { class: "ccard" + (c.open ? " open" : "") + (c.phone ? " hands" : "") + (c.dg ? " danger" : ""),
-      onclick: () => { cur = c; tab = "set"; edits = {}; go("castle"); } },
-    el("div", { class: "cc-top" }, el("b", { class: "cc-n", text: String(c.n) }),
-      el("span", { class: "cc-badge" + (c.open ? " on" : ""), text: c.open ? "مفتوحة" : "مقفولة" })),
-    el("div", { class: "cc-name", text: c.name }),
-    ...(c.gn ? [el("div", { class: "cc-gn", text: `«${c.gn}»` })] : []),
-    ...(c.job ? [el("div", { class: "cc-job" }, el("span", { class: "pulse" }), c.job + (c.pg ? " — " + c.pg : ""))] : []),
-    ...(c.sh_at && c.sh_at * 1000 > Date.now() ? [el("div", { class: "cc-sh" }, cd(c.sh_at, "🛡 "))] : (c.left ? [el("div", { class: "cc-sh", text: c.left })] : [])),
-    ...(c.dg ? [el("div", { class: "cc-danger", text: "🚨 خطر عليها" })] : []),
-    ...(c.phone ? [el("div", { class: "cc-hands", text: "✋ إيدك عليها" })] : []));
+  const tile = (icon, label, to) => el("button", { class: "tile", onclick: to }, el("span", { class: "tile-ic" }, ic(icon)), el("span", { text: label }));
   app.append(
-    el("h1", { text: "P. S. Y. C. H. O BOT" }),
+    el("h1", { text: "P. S. Y. C. H. O BOT" }), homeHead(),
     ...banners(),
-    el("button", { class: "home-sum", onclick: relayOn() ? () => refresh(false) : null,
-      text: `${open}/${D.a.length} مفتوحة · ${busy} شغالة · آخر تحديث ${D.at || "—"}` }),
-    ...(D.a.some((c) => c.dg) ? [el("button", { class: "cc-alert live", onclick: goTile.dangers,
-      text: `🚨 خطر دلوقتي على: ${D.a.filter((c) => c.dg).map((c) => c.name).join("، ")} — دوس تشوف` })] : []),
-    ...((D.dl || []).length && !D.a.some((c) => c.dg) ? [el("button", { class: "cc-alert", onclick: goTile.dangers,
-      text: `⚠ خطر اتسجّل في آخر 7 أيام: ${D.dl.length} (آخرها ${D.dl[0][1]}) — دوس تشوف` })] : []),
-    el("div", { class: "ccards" }, D.a.map(ccard)),
+    ...((D.dl || []).length && !D.a.some((c) => c.dg) ? [el("button", { class: "cc-alert", onclick: goTile.dangers },
+      ic("warn"), `خطر اتسجّل في آخر 7 أيام: ${D.dl.length} (آخرها ${D.dl[0][1]})`)] : []),
+    el("div", { class: "ctiles" }, D.a.map(castleTile)),
     ...favBox(),
     el("div", { class: "group", text: "كل حاجة تانية" }),
     el("div", { class: "tiles small" }, TILES.filter(([id]) => UI.tiles.includes(id)).map(([id, icon, label]) => tile(icon, label, goTile[id]))),
     ...upcoming(),
     ...(D.g7 && D.g7.some(([, a, b]) => a + b > 0) ? [chart(D.g7)] : []),
-    el("button", { class: "big danger", text: "⛔ وقف الكل", onclick: () => run("x-stop", "توقّف كل حاجة شغالة دلوقتي؟") }),
     ...[relayOn() ? installBox() : null].filter(Boolean),
     el("p", { class: "note", text: relayOn() ? "🔒 الأوامر والحفظ بيروحوا للبرنامج متشفّرين ويرد عليك هنا."
                                              : "كل أمر بيتبعت للبوت في الشات وهو بيرد عليك هناك." }),
@@ -604,14 +586,14 @@ function list() {
       onclick: () => {
         if (swiped) { swiped = false; return; }
         if (picking) { picked.has(c.n) ? picked.delete(c.n) : picked.add(c.n); card.classList.toggle("picked"); buzz(); pickBar(); return; }
-        cur = c; tab = "set"; edits = {}; go("castle");
+        cur = c; tab = "home"; edits = {}; go("castle");
       },
       ontouchstart: (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; },
       ontouchend: (e) => {
         const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
         if (!picking && Math.abs(dx) > 60 && Math.abs(dy) < 40) { swiped = true; card.classList.toggle("swiped"); buzz(); }
       } },
-      el("div", { class: "icon", text: "🏰" }),
+      face((living(c).s || []).length ? living(c).s[living(c).s.length - 1][0] : "palace", 46),
       el("div", {},
         el("div", { class: "name", text: c.name }),
         el("div", { class: "meta", text: `#${c.n}${c.gn ? " · «" + c.gn + "»" : ""}${c.phone ? " · 📱 نسخة تليفون" : ""}` })),
@@ -644,23 +626,6 @@ function pickBar() {
       el("button", { class: "cmd danger", text: "⛔ وقّف", onclick: () => runMany("so", "⛔ وقّف اللي شغال", "النسخ تفضل مفتوحة.") }))));
 }
 
-// the castle page's top (the redesign 2026-12-20): what it is now — danger, open/closed, what runs on it, the shield
-// counting down — and its own four buttons, before any setting
-function liveHead(c) {
-  const n = c.n;
-  const chips = el("div", { class: "lh-chips" },
-    c.dg ? el("span", { class: "lh-chip danger", text: "🚨 خطر في آخر ربع ساعة" }) : null,
-    el("span", { class: "lh-chip" + (c.open ? " on" : ""), text: c.open ? "🟢 مفتوحة" : "⚪ مقفولة" }),
-    c.phone ? el("span", { class: "lh-chip warn", text: "✋ من غير صح البوت" }) : el("span", { class: "lh-chip", text: "🤖 البوت عليها" }),
-    c.sh_at ? el("span", { class: "lh-chip" }, "🛡 ", cd(c.sh_at, "")) : el("span", { class: "lh-chip", text: "🛡 مفيش درع معروف" }));
-  return el("div", { class: "livehead" + (c.dg ? " danger" : "") },
-    chips,
-    c.job ? el("div", { class: "lh-job", text: `⚙ شغال عليها: ${c.job}` }) : el("div", { class: "lh-job muted", text: "مفيش حاجة شغالة عليها دلوقتي" }),
-    c.pg ? el("div", { class: "lh-pg", text: c.pg }) : null,
-    cmdGrid([["▶ افتح", `x-op-${n}`], ["🔑 دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`],
-             ["⛔ وقّف", `x-so-${n}`, `توقّف كل اللي شغال على ${c.name}؟ (النسخة تفضل مفتوحة)`]]));
-}
-
 // «🔁 روتيناتها»: every routine of this castle as one on/off line (the same keys as their own sections: one save)
 function routinesBox(c) {
   const ks = knightSum(c);
@@ -681,23 +646,6 @@ function invToggle(c, key) {
   i.checked = !val(c, key);
   i.addEventListener("change", () => set(c, key, !i.checked, i.parentElement));
   return el("label", { class: "sw" + (key in edits ? " changed" : "") }, i, el("span"));
-}
-
-function castle() {
-  const c = cur;
-  app.append(
-    el("h1", { text: c.name }),
-    el("p", { class: "sub", text: `#${c.n}` + (c.gn && c.gn !== c.name ? ` · ${c.gn}` : "") }),
-    liveHead(c),
-    el("hr"),
-    // right to left: the first is on the right (the user, 2026-12-13: settings right, stats left)
-    el("div", { class: "tabs" },
-      el("button", { class: tab === "set" ? "on" : "", text: "الإعدادات", onclick: () => { tab = "set"; draw(); } }),
-      el("button", { class: tab === "ev" ? "on" : "", text: "🎪 الأحداث", onclick: () => { tab = "ev"; draw(); } }),
-      el("button", { class: tab === "stats" ? "on" : "", text: "الإحصائيات", onclick: () => { tab = "stats"; draw(); } })),
-    el("button", { class: "big soft small", text: "📨 رسايل القلعة دي", onclick: () => { only = c.n; go("msgs"); } }),
-  );
-  if (tab === "set") settings(c); else if (tab === "ev") events(c); else stats(c);
 }
 
 // ---------------------------------------------------------------- messages
@@ -928,7 +876,9 @@ async function refresh(quiet) {
   keep();
   if (page !== "castle" || !Object.keys(edits).length) {
     if (cur) cur = D.a.find((c) => c.n === cur.n) || cur;
+    const y = window.scrollY;
     draw();
+    window.scrollTo(0, y);
   }
   if (!quiet) toast("✔ اتحدّثت");
 }
@@ -1135,6 +1085,32 @@ function general() {
 // ---------------------------------------------------------------- «📋 المهام اليومية» (accounts/daily.py, the user 2026-12-20)
 // the user's groups, each folding open with «X من Y مفعل»; a switch goes to the bot at once (x-dtf-<task>)
 const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "📅 صندوق الدخول اليومي (التسجيل)"], [2, "🏜 صناديق الحدث (العاصفة / التنين / الصقل)"], [3, "🎁 صناديق المهام اليومية (آخر الجولة + كل دخلة)"], [4, "🎁 صندوق الهدايا (HOT!)"]]], ["🗂", "اعدادات المهام", [[5, "⚔ خوض المواجهات (تمشيط كامل)"], [6, "🏛 التبرع (للقصر — لؤلؤ مرة)"], [7, "🪤 صنع أفخاخ (الحرفي البارع، كل 24 ساعة)"], [8, "شارات شرف الحلف"], [9, "🏥 معالجة الجنود الجرحى (عالج بالموارد، بعد المتمردين)"], [10, "🦸 السحب المتقدم للأبطال (المجاني + صندوق استلام)"], [11, "🤝 صفقات الحلف (1 حديد × 3، أي عضو)"], [12, "⚔ تدريب الجنود (~600 في كل معسكر فاضي + جمع ✓)"], [13, "⛲ أمنية (كل المجانية)"]]], ["🚢", "الاستثمار", [[14, "🚢 السفينة والاستثمار (دهب — يبدأ مقفول)"]]], ["🏪", "متجر الجمل", [[15, "🐫 متجر الجمل (موارد + تسريع بالدهب + جواهر)"]]], ["🧩", "اعدادات متفرقة", [[16, "🤲 مساعدة الحلف كل ما تظهر (زرار «مساعدة»، كل النسخ)"], [17, "🔄 نافذة تحديث اللعبة لو ظهرت (تأكيد لوحده، كل النسخ)"], [18, "⚔ المتمردين (أعلى مستوى، لحد 10 أو الطاقة تخلص)"], [19, "🌾 جمع الموارد (حبوب / خشب / حديد، بعد الصفقات)"], [20, "📺 مشاهدة الإعلانات (الـ 10 بتوع اليوم)"], [21, "🐪 عاصفة الصحراء (المهام الشخصية + استلام اللي خلص)"], [22, "🤝 التبرع للحلف (موارد، ضغطة طويلة)"], [23, "⛏ الاستكشاف (التنقيب: استلام + تنقيب جديد 20 ساعة)"], [24, "🎖 جائزة النشاط (صندوق التواجد + صندوق VIP + مهام الحلف)"]]]];
+// what a task lets him choose (the daily page and the castle's buildings alike)
+function dailyOptions(i, label, dy) {
+  if (label.startsWith("⛲")) {                     // «نوع الأمنية»: x-dwk-0 wheat / 1 wood / 2 iron
+    const kinds = ["🌾 قمح", "🪵 خشب", "⛏ حديد"].map((t, k) => [(dy.wk === k ? "✅ " : "") + t, "x-dwk-" + k]);
+    return [cmdGrid(kinds)];
+  }
+  if (label.startsWith("⚔ المتمردين")) {           // the formation: x-drf-1..5
+    const forms = [1, 2, 3, 4, 5].map((n) => [(dy.rf === n ? "✅ " : "") + "تشكيلة " + n, "x-drf-" + n]);
+    return [cmdGrid(forms)];
+  }
+  if (label.startsWith("🐫")) {                     // «🐫 متجر الجمل»: its things with a tick each, and the gem packs
+    return [
+      el("button", { class: "cmd wide", text: "🐫 حاجات المتجر — علّم على اللي يشتريه", onclick: camelGoods }),
+      cmdGrid([[((dy.cm || [])[0] ? "✅ " : "⛔ ") + "كروت الجواهر من الشنطة لو الجواهر خلصت", "x-dcm-0"]])];
+  }
+  if (label.startsWith("🌾 جمع الموارد")) {         // the tiles' level: x-dgl-1..9
+    const lv = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [(dy.gl === n ? "✅ " : "") + "مستوى " + n, "x-dgl-" + n]);
+    return [cmdGrid(lv)];
+  }
+  if (label.startsWith("🚢")) {                     // «🚢 السفينة»: x-dsd-N route, x-dsg-N gold
+    const days = [1, 7, 14, 30].map((n, k) => [(dy.sd === k ? "✅ " : "") + n + " يوم", "x-dsd-" + k]);
+    const gold = ["30K", "20K", "10K", "5K"].map((g, k) => [(dy.sg === k ? "✅ " : "") + g + " دهب", "x-dsg-" + k]);
+    return [cmdGrid(days), cmdGrid(gold)];
+  }
+  return [];
+}
 function daily() {
   const dy = D.dy || { b: [], o: [] };
   app.append(el("h1", { text: "📋 المهام اليومية" }), el("p", { class: "sub", text: "مفتاح لكل مهمة — الجديد بيتضاف مهمة مهمة" }), el("hr"));
@@ -1145,33 +1121,9 @@ function daily() {
     const sum = built.length ? `${on} من ${built.length} مفعل` + (soon ? ` · ${soon} جايين` : "") : "لسه بتتبني";
     app.append(section(icon, title, sum, tasks.map(([i, label]) => {
       if (!dy.b.includes(i)) return row(label, "لسه بتتبني", el("span", { class: "sum", text: "⏳" }));
-      const c = el("input", { type: "checkbox" });
-      c.checked = dy.o.includes(i);
-      c.addEventListener("change", () => run("x-dtf-" + i));
-      const sw = row(label, null, el("label", { class: "sw" }, c, el("span")));
-      if (label.startsWith("⛲")) {                     // «نوع الأمنية»: x-dwk-0 wheat / 1 wood / 2 iron
-        const kinds = ["🌾 قمح", "🪵 خشب", "⛏ حديد"].map((t, k) => [(dy.wk === k ? "✅ " : "") + t, "x-dwk-" + k]);
-        return el("div", {}, sw, cmdGrid(kinds));
-      }
-      if (label.startsWith("⚔ المتمردين")) {           // the formation: x-drf-1..5
-        const forms = [1, 2, 3, 4, 5].map((n) => [(dy.rf === n ? "✅ " : "") + "تشكيلة " + n, "x-drf-" + n]);
-        return el("div", {}, sw, cmdGrid(forms));
-      }
-      if (label.startsWith("🐫")) {                     // «🐫 متجر الجمل»: its things with a tick each, and the gem packs
-        return el("div", {}, sw,
-          el("button", { class: "cmd wide", text: "🐫 حاجات المتجر — علّم على اللي يشتريه", onclick: camelGoods }),
-          cmdGrid([[((dy.cm || [])[0] ? "✅ " : "⛔ ") + "كروت الجواهر من الشنطة لو الجواهر خلصت", "x-dcm-0"]]));
-      }
-      if (label.startsWith("🌾 جمع الموارد")) {         // the tiles' level: x-dgl-1..9
-        const lv = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [(dy.gl === n ? "✅ " : "") + "مستوى " + n, "x-dgl-" + n]);
-        return el("div", {}, sw, cmdGrid(lv));
-      }
-      if (label.startsWith("🚢")) {                     // «🚢 السفينة»: x-dsd-N route, x-dsg-N gold
-        const days = [1, 7, 14, 30].map((n, k) => [(dy.sd === k ? "✅ " : "") + n + " يوم", "x-dsd-" + k]);
-        const gold = ["30K", "20K", "10K", "5K"].map((g, k) => [(dy.sg === k ? "✅ " : "") + g + " دهب", "x-dsg-" + k]);
-        return el("div", {}, sw, cmdGrid(days), cmdGrid(gold));
-      }
-      return sw;
+      const sw = row(label, null, taskSwitch(i));
+      const more = dailyOptions(i, label, dy);
+      return more.length ? el("div", {}, sw, ...more) : sw;
     }), false));
   }
   const q = D.dq || { o: 0, t: ["02:30", "12:00", "22:00"], n: 5, c: [], r: 0, m: 10 };                                       // «🗓 الجدول» (gui/daily_sched.py): x-dqa-0 on/off, -1 now, -2 stop
@@ -1195,6 +1147,8 @@ function daily() {
       el("div", { class: "sum", text: "🏰 القلاع:" }), cmdGrid(castles)], false));
   }
   const nums = D.a.map((c) => [`▶ ${c.n}. ${c.name}`, `x-dy-${c.n}`]);
+  app.append(section("📒", "ورقة كل قلعة (خلص إيه وناقصها إيه)", "", [cmdGrid([["📒 كل القلاع", "x-dqs"],
+    ...D.a.map((c) => [`${c.n}. ${c.name}`, `x-dqs-${c.n}`])])], false));                    // gui/daily_tools.sheet_text
   app.append(section("▶", "ابدأ المهام اليومية على قلعة", "", [cmdGrid(nums)], false));
 }
 
@@ -1880,7 +1834,6 @@ function applyOthers(from, saved) {
 if (tg) {
   tg.ready();
   tg.expand();
-  try { tg.setHeaderColor("#0a0a0a"); tg.setBackgroundColor("#0a0a0a"); } catch (e) { /* old Telegram */ }
   tg.BackButton.onClick(goBack);
   tg.MainButton.onClick(save);
 }
@@ -1898,7 +1851,7 @@ setInterval(() => {                                     // «مباشر»: lit w
   let y0 = null;
   const pull = el("div", { class: "pull", text: "↓ اسحب عشان تحدّث" });
   document.body.append(pull);
-  addEventListener("touchstart", (e) => { y0 = window.scrollY <= 0 && !document.getElementById("sheet") ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener("touchstart", (e) => { y0 = window.scrollY <= 0 && !document.getElementById("sheet") && !(e.target.closest && e.target.closest("#scene")) ? e.touches[0].clientY : null; }, { passive: true });
   addEventListener("touchmove", (e) => {
     if (y0 == null || !D || !relayOn()) return;
     const dy = e.touches[0].clientY - y0;
@@ -1938,7 +1891,8 @@ Promise.all([readHash(), window.caches ? pushedAddr() : null]).then(([d, pa]) =>
     if (relayOn()) {
       if (!d) refresh(true);                         // the phone app: the castles as they are now
       else rlPack({ t: Date.now(), q: b64u(crypto.getRandomValues(new Uint8Array(9))), x: "/pagehello" })
-        .then((body) => { rlListen(); return fetch(`${relayBase()}/${D.rl.ti}`, { method: "POST", body }); }).catch(() => {});
+        .then((body) => { rlListen(); return fetch(`${relayBase()}/${D.rl.ti}`, { method: "POST", body }); })
+        .then(() => { if (!D.a.some((c) => c.lv)) return refresh(true); }).catch(() => {});   // the visits are not in the link
     }
   } else if (location.hash.includes("z=")) {
     app.replaceChildren(el("p", { class: "empty", text: "التليجرام ده قديم ومش قادر يفتح البيانات — حدّث التليجرام." }));
