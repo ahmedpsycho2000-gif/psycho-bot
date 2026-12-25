@@ -1098,7 +1098,7 @@ function general() {
 
 // ---------------------------------------------------------------- «📋 المهام اليومية» (accounts/daily.py, the user 2026-12-20)
 // the user's groups, each folding open with «X من Y مفعل»; a switch goes to the bot at once (x-dtf-<task>)
-const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "📅 صندوق الدخول اليومي (التسجيل)"], [2, "🏜 صناديق الحدث (العاصفة / التنين / الصقل)"], [3, "🎁 صناديق المهام اليومية (آخر الجولة + كل دخلة)"], [4, "🎁 صندوق الهدايا (HOT!)"]]], ["🗂", "اعدادات المهام", [[5, "⚔ خوض المواجهات (تمشيط كامل)"], [6, "🏛 التبرع (للقصر — لؤلؤ مرة)"], [7, "🪤 صنع أفخاخ (الحرفي البارع، كل 24 ساعة)"], [8, "شارات شرف الحلف"], [9, "🏥 معالجة الجنود الجرحى (عالج بالموارد، بعد المتمردين)"], [10, "🦸 السحب المتقدم للأبطال (المجاني + صندوق استلام)"], [11, "🤝 صفقات الحلف (1 حديد × 3، أي عضو)"], [12, "⚔ تدريب الجنود (~600 في كل معسكر فاضي + جمع ✓)"], [13, "⛲ أمنية (كل المجانية)"]]], ["🚢", "الاستثمار", [[14, "🚢 السفينة والاستثمار (دهب — يبدأ مقفول)"]]], ["🏪", "متجر الجمل", [[15, "🐫 متجر الجمل (موارد + تسريع بالدهب + جواهر)"]]], ["🧩", "اعدادات متفرقة", [[16, "🤲 مساعدة الحلف كل ما تظهر (زرار «مساعدة»، كل النسخ)"], [17, "🔄 نافذة تحديث اللعبة لو ظهرت (تأكيد لوحده، كل النسخ)"], [18, "⚔ المتمردين (أعلى مستوى، لحد 10 أو الطاقة تخلص)"], [19, "🌾 جمع الموارد (حبوب / خشب / حديد، بعد الصفقات)"], [20, "📺 مشاهدة الإعلانات (الـ 10 بتوع اليوم)"], [21, "🐪 عاصفة الصحراء (المهام الشخصية + استلام اللي خلص)"], [22, "🤝 التبرع للحلف (موارد، ضغطة طويلة)"], [23, "⛏ الاستكشاف (التنقيب: استلام + تنقيب جديد 20 ساعة)"], [24, "🎖 جائزة النشاط (صندوق التواجد + صندوق VIP + مهام الحلف)"]]]];
+const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "📅 صندوق الدخول اليومي (التسجيل)"], [2, "🏜 صناديق الحدث (العاصفة / التنين / الصقل)"], [3, "🎁 صناديق المهام اليومية (آخر الجولة + كل دخلة)"], [4, "🎁 صندوق الهدايا (HOT!)"]]], ["🗂", "اعدادات المهام", [[5, "⚔ خوض المواجهات (تمشيط كامل)"], [6, "🏛 التبرع (للقصر — لؤلؤ مرة)"], [7, "🪤 صنع أفخاخ (الحرفي البارع، كل 24 ساعة)"], [8, "شارات شرف الحلف"], [9, "🏥 معالجة الجنود الجرحى (عالج بالموارد، بعد المتمردين)"], [10, "🦸 السحب المتقدم للأبطال (المجاني + صندوق استلام)"], [11, "🤝 صفقات الحلف (1 حديد × 3، أي عضو)"], [12, "⚔ تدريب الجنود (~600 في كل معسكر فاضي + جمع ✓)"], [13, "⛲ أمنية (كل المجانية)"]]], ["🚢", "الاستثمار", [[14, "🚢 السفينة والاستثمار (دهب — يبدأ مقفول)"]]], ["🏪", "متجر الجمل", [[15, "🐫 متجر الجمل (موارد + تسريع بالدهب + جواهر)"]]], ["🧩", "اعدادات متفرقة", [[16, "🤲 مساعدة الحلف كل ما تظهر (زرار «مساعدة»، كل النسخ)"], [17, "🔄 نافذة تحديث اللعبة لو ظهرت (تأكيد لوحده، كل النسخ)"], [18, "⚔ المتمردين (أعلى مستوى، لحد 10 أو الطاقة تخلص)"], [19, "🌾 جمع الموارد (حبوب / خشب / حديد، بعد الصفقات)"], [20, "📺 مشاهدة الإعلانات (الـ 10 بتوع اليوم)"], [21, "🐪 عاصفة الصحراء (المهام الشخصية + استلام اللي خلص)"], [22, "🤝 التبرع للحلف (موارد، ضغطة طويلة)"], [23, "⛏ الاستكشاف (التنقيب: استلام + تنقيب جديد 20 ساعة)"], [24, "🎖 جائزة النشاط (صندوق التواجد + صندوق VIP + مهام الحلف)"], [25, "🙋 طلب مساعدة الحلف (تطوير مزرعة / منشرة / منجم بالموارد)"], [26, "🪤 ورشة الأفخاخ (350 فخ بالموارد)"]]]];
 // what a task lets him choose (the daily page and the castle's buildings alike)
 function dailyOptions(i, label, dy) {
   if (label.startsWith("⛲")) {                     // «نوع الأمنية»: x-dwk-0 wheat / 1 wood / 2 iron
@@ -1112,11 +1112,12 @@ function dailyOptions(i, label, dy) {
   if (label.startsWith("🐫")) {                     // «🐫 متجر الجمل»: its things with a tick each, and the gem packs
     return [
       el("button", { class: "cmd wide", text: "🐫 حاجات المتجر — علّم على اللي يشتريه", onclick: camelGoods }),
-      cmdGrid([[((dy.cm || [])[0] ? "✅ " : "⛔ ") + "كروت الجواهر من الشنطة لو الجواهر خلصت", "x-dcm-0"]])];
+      cmdGrid([[((dy.cm || [])[0] ? "✅ " : "⛔ ") + "كروت الجواهر من الشنطة لو الجواهر خلصت", "x-dcm-0"],
+               [((dy.cm || [])[1] ? "✅ " : "⛔ ") + "التحديث بالدهب بعد المجاني (50 ثم 100 ثم 150 ثم 200)", "x-dcm-1"]])];
   }
   if (label.startsWith("🌾 جمع الموارد")) {         // the tiles' level: x-dgl-1..9
     const lv = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [(dy.gl === n ? "✅ " : "") + "مستوى " + n, "x-dgl-" + n]);
-    return [cmdGrid(lv)];
+    return [cmdGrid(lv), el("button", { class: "cmd wide", text: "🦸 أبطال الجمع — اختار كل بطل يجمع إيه", onclick: gatherHeroes })];
   }
   if (label.startsWith("🚢")) {                     // «🚢 السفينة»: x-dsd-N route, x-dsg-N gold
     const days = [1, 7, 14, 30].map((n, k) => [(dy.sd === k ? "✅ " : "") + n + " يوم", "x-dsd-" + k]);
@@ -1219,6 +1220,67 @@ async function camelGoods() {
     });
     count();
     return el("div", {}, el("div", { class: "row" }, head, sum, all), box);
+  }));
+}
+
+// «🦸 أبطال الجمع» (accounts/gather_heroes.py): the 69 heroes in their groups («/heroesdata»), one opened at a time; a tap
+// on a hero opens his four choices under the pictures (the user, 2026-12-25)
+const GATHER = [["food", "🌾 حبوب", "حبوب"], ["wood", "🪵 خشب", "خشب"], ["iron", "⛏ حديد", "حديد"], ["", "⛔ ما يطلعش جمع", "شيل"]];
+async function gatherHeroes() {
+  if (!relayOn()) return run("x-dhr");
+  const body = sheet("⏳ بجيب الأبطال...");
+  const got = await camelAsk("/heroesdata");
+  if (!got || !got.groups) return body.replaceChildren(el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." }));
+  let castle = 0;                                      // whose cards are shown: 0 = the plain faces
+  const refill = [];
+  const from = el("select", { "aria-label": "صور قلعة" }, el("option", { value: "0", text: "الصور العادية" }),
+    ...(got.castles || []).map((n) => el("option", { value: String(n), text: "قلعة " + n })));
+  from.addEventListener("change", () => { castle = Number(from.value); refill.forEach((f) => f()); });
+  body.replaceChildren(el("div", { class: "row" }, el("span", { text: "صور وهلالات:" }), from), ...got.groups.map((g) => {
+    const box = el("div", { class: "goods" });
+    const sum = el("span", { class: "sum" });
+    const count = () => { sum.textContent = `${g.on} / ${g.of}`; };
+    const fill = async () => {
+      box.replaceChildren(el("p", { class: "wait", text: "⏳" }));
+      const d = await camelAsk(`/heroesdata ${g.k} ${castle || ""}`.trim());
+      if (!d || !d.heroes) return box.replaceChildren(el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." }));
+      const pick = el("div", { class: "msg-text" });
+      box.replaceChildren(pick, ...d.heroes.map((h) => {
+        const what = el("span", { class: "sum" });
+        const b = el("button", { class: "good" }, h.p ? el("img", { src: "data:image/jpeg;base64," + h.p, alt: "" }) : null,
+          el("span", { text: h.n }),
+          h.m === undefined ? null : el("span", { class: "sum", text: h.m ? h.m + " هلال" : "مش مجند في القلعة" }), what);
+        const show = () => {
+          b.classList.toggle("on", !!h.g);
+          what.textContent = h.g ? GATHER.find((k) => k[0] === h.g)[1] : "";
+        };
+        show();
+        b.addEventListener("click", () => {
+          const said = el("div", { class: "msg-text" });
+          pick.replaceChildren(el("b", { text: h.n + " يجمع إيه؟" }), el("div", { class: "row" }, ...GATHER.map(([k, text, word]) =>
+            el("button", { class: "cmd", text: (h.g === k ? "✅ " : "") + text, onclick: async () => {
+              const t = await camelSay(`/daily بطل ${h.i} ${word}`);
+              if (!t) return;
+              if (!!h.g !== !!k) { g.on += k ? 1 : -1; count(); }
+              h.g = k;
+              show();
+              pick.replaceChildren(said);
+              said.textContent = t;
+            } }))));
+          pick.scrollIntoView({ block: "nearest" });
+        });
+        return b;
+      }));
+    };
+    const head = el("button", { class: "link name", text: "◂ " + g.n });
+    head.addEventListener("click", () => {
+      const open = box.classList.toggle("open");
+      head.textContent = (open ? "▾ " : "◂ ") + g.n;
+      if (open) fill();
+    });
+    count();
+    refill.push(() => { if (box.classList.contains("open")) fill(); });
+    return el("div", {}, el("div", { class: "row" }, head, sum), box);
   }));
 }
 
