@@ -881,6 +881,20 @@ async function refresh(quiet) {
     window.scrollTo(0, y);
   }
   if (!quiet) toast("✔ اتحدّثت");
+  getLooks();
+}
+
+// the castles from outside (city.js lookOf): asked for after the data, sent again only when one changed
+const LOOKS_KEY = "psy.looks";
+let LOOKS = {};
+try { LOOKS = JSON.parse(localStorage.getItem(LOOKS_KEY) || "{}") || {}; } catch (e) { /* first time */ }
+async function getLooks() {
+  let got = null;
+  try { const r = await relaySend("/pagelooks " + (LOOKS.sig || "")); got = r && r.data; } catch (e) { return; }
+  if (!got || !got.looks) return;
+  LOOKS = got;
+  try { localStorage.setItem(LOOKS_KEY, JSON.stringify(got)); } catch (e) { /* private mode or full */ }
+  if (page === "home") { const y = window.scrollY; draw(); window.scrollTo(0, y); }
 }
 
 function toast(text, onclick) {
@@ -1892,7 +1906,7 @@ Promise.all([readHash(), window.caches ? pushedAddr() : null]).then(([d, pa]) =>
       if (!d) refresh(true);                         // the phone app: the castles as they are now
       else rlPack({ t: Date.now(), q: b64u(crypto.getRandomValues(new Uint8Array(9))), x: "/pagehello" })
         .then((body) => { rlListen(); return fetch(`${relayBase()}/${D.rl.ti}`, { method: "POST", body }); })
-        .then(() => { if (!D.a.some((c) => c.lv)) return refresh(true); }).catch(() => {});   // the visits are not in the link
+        .then(() => { if (!D.a.some((c) => c.lv)) return refresh(true); getLooks(); }).catch(() => {});   // the visits are not in the link
     }
   } else if (location.hash.includes("z=")) {
     app.replaceChildren(el("p", { class: "empty", text: "التليجرام ده قديم ومش قادر يفتح البيانات — حدّث التليجرام." }));

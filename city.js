@@ -471,6 +471,12 @@ function curve(days) {
 }
 
 // ---------------------------------------------------------------- all the castles
+// how the castle looks from outside (the user, 2026-12-25): the app sends the pictures sealed («/pagelooks»), kept on this phone
+// only; a castle not photographed yet shows a corner of the city
+function lookOf(c) {
+  const p = LOOKS.looks && LOOKS.looks[c.n];
+  return p ? `background-image:url(data:image/webp;base64,${p});background-size:cover;background-position:center` : "";
+}
 function castleTile(c) {
   const lv = living(c), al = lv.al, need = needs(c), steps = lv.s || [], [done, all] = lv.p || [0, 0];
   const keys = Object.keys(PLACES), key = keys[c.n % keys.length];       // its own corner, always the same
@@ -478,7 +484,7 @@ function castleTile(c) {
     : steps.length ? `${c.open ? "مفتوحة" : "مقفولة"} · آخر جولة ${agoWords(steps[steps.length - 1][1])}` : c.open ? "مفتوحة" : "مقفولة";
   return el("button", { class: "ctile" + (need ? " " + need : "") + (c.open ? " open" : ""),
       onclick: () => { cur = c; tab = "home"; edits = {}; go("castle"); } },
-    el("span", { class: "im", style: crop(key, 200, 112, .34) }), el("span", { class: "no", text: String(c.n) }),
+    el("span", { class: "im", style: lookOf(c) || crop(key, 200, 112, .34) }), el("span", { class: "no", text: String(c.n) }),
     c.sh_at && c.sh_at * 1000 > Date.now() ? el("span", { class: "sh" }, ic("shield"), cd(c.sh_at, "")) : null,
     el("span", { class: "tx" }, el("b", { text: c.name }), el("small", { class: "mu", text: words }),
       all ? el("span", { class: "r" }, pbar(done, all), el("small", { class: "mu", text: `${done}/${all}` })) : null));
