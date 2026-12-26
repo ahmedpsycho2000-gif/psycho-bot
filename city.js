@@ -35,7 +35,7 @@ const ICONS = { castle: "M4 21V8h3v2h2V8h2v2h2V8h2v2h2V8h3v13zM10 21v-4a2 2 0 0 
   warn: "M12 3l10 18H2zM12 10v5M12 18h.01", door: "M14 4h6v16h-6M4 12h11M11 8l4 4-4 4", home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   mail: "M3 5h18v14H3zM3 6l9 7 9-7", grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", turn: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5",
   swords: "M4 4l12 12M20 4L8 16M14 18l4-4M6 14l4 4M17 17l3 3M7 17l-3 3", cup: "M7 4h10v5a5 5 0 0 1-10 0zM7 5H4c0 4 1 5 3 5M17 5h3c0 4-1 5-3 5M12 14v4M8 21h8M9 18h6",
-  close: "M6 6l12 12M18 6L6 18" };
+  close: "M6 6l12 12M18 6L6 18", crown: "M4 8l4 4 4-7 4 7 4-4-2 10H6zM6 21h12" };
 const NS = "http://www.w3.org/2000/svg";
 function svg(tag, attrs, text) {
   const e = document.createElementNS(NS, tag);
@@ -318,7 +318,8 @@ function castleHome(c) {
       el("button", { class: "btn", onclick: () => run(`x-dy-${n}`) }, ic("play"), "جولة دلوقتي"),
       el("button", { class: "btn", "aria-label": "وقّف كل اللي شغال عليها", onclick: () => run(`x-so-${n}`, `توقّف كل اللي شغال على ${c.name}؟ (النسخة تفضل مفتوحة)`) }, ic("stop")))];
   if (SC.sel) return [...top, ...placePage(c, SC.sel)];
-  return [...top, el("h3", { class: "htitle", text: "مباني القلعة" }),
+  return [...top, el("button", { class: "btn wide", onclick: () => gatherTeams(n) }, ic("crown"), "أبطال الجمع في القلعة دي"),
+    el("h3", { class: "htitle", text: "مباني القلعة" }),
     ...Object.entries(PLACES).map(([k, p]) => {
       const [on, all] = placeCount(c, k);
       return el("button", { class: "prow", onclick: () => openPlace(k) }, face(k, 46),

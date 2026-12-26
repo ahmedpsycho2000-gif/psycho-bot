@@ -60,11 +60,13 @@ const THEMES = {                                        // name -> its colour by
 };
 const TILES = [["all", "swords", "أوامر لكل القلاع"], ["turns", "turn", "فتح بالدور"], ["reports", "chart", "الحالة والتقارير"],
                ["list", "grid", "تعديل قلعة"], ["msgs", "mail", "الرسايل"], ["season", "cal", "أحداث موسمية"],
-               ["dangers", "shield", "سجل الخطر"], ["rank", "cup", "مقارنة القلاع"], ["daily", "log", "المهام اليومية"]];
+               ["dangers", "shield", "سجل الخطر"], ["rank", "cup", "مقارنة القلاع"], ["daily", "log", "المهام اليومية"],
+               ["heroes", "crown", "أبطال الجمع"]];
 const UI_KEY = "psy.ui";
-let UI = { look: "day", accent: "blue", friend: "cam", friendName: "", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank", "daily"], compact: false };
+let UI = { look: "day", accent: "blue", friend: "cam", friendName: "", size: 1, motion: "on", buzz: true, live: 5, start: "home", tiles: ["all", "turns", "reports", "list", "dangers", "rank", "daily", "heroes"], compact: false };
 try { UI = { ...UI, ...JSON.parse(localStorage.getItem(UI_KEY) || "{}") }; } catch (e) { /* first time */ }
 if (!UI.dailyTile) { UI.tiles = [...UI.tiles.filter((t) => t !== "daily"), "daily"]; UI.dailyTile = 1; }   // «📋 المهام اليومية» once
+if (!UI.heroesTile) { UI.tiles = [...UI.tiles.filter((t) => t !== "heroes"), "heroes"]; UI.heroesTile = 1; }   // «أبطال الجمع» once (2026-12-26)
 
 function applyUI() {
   const t = THEMES[UI.accent] || THEMES.blue, night = isNight();
@@ -540,7 +542,8 @@ function draw() {
 // the home (city.js draws the castles): every castle as a piece of its city, then the everyday things
 function home() {
   const goTile = { all: () => go("all"), turns: () => go("turns"), reports: () => go("reports"), list: () => tapTab("list"),
-                   msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank"), daily: () => go("daily") };
+                   msgs: () => tapTab("msgs"), season: () => tapTab("season"), dangers: () => go("dangers"), rank: () => go("rank"), daily: () => go("daily"),
+                   heroes: () => gatherTeams() };
   const tile = (icon, label, to) => el("button", { class: "tile", onclick: to }, el("span", { class: "tile-ic" }, ic(icon)), el("span", { text: label }));
   app.append(
     el("h1", { text: "P. S. Y. C. H. O BOT" }), homeHead(),
@@ -1117,7 +1120,7 @@ function dailyOptions(i, label, dy) {
   }
   if (label.startsWith("🌾 جمع الموارد")) {         // the tiles' level: x-dgl-1..9
     const lv = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [(dy.gl === n ? "✅ " : "") + "مستوى " + n, "x-dgl-" + n]);
-    return [cmdGrid(lv), el("button", { class: "cmd wide", text: "🦸 فرق الجمع — لكل قلعة أبطالها", onclick: gatherTeams })];
+    return [cmdGrid(lv), el("button", { class: "cmd wide", text: "🦸 فرق الجمع — لكل قلعة أبطالها", onclick: () => gatherTeams() })];
   }
   if (label.startsWith("🚢")) {                     // «🚢 السفينة»: x-dsd-N route, x-dsg-N gold
     const days = [1, 7, 14, 30].map((n, k) => [(dy.sd === k ? "✅ " : "") + n + " يوم", "x-dsd-" + k]);
@@ -1227,7 +1230,7 @@ async function camelGoods() {
 // levels; a tap on the hero opens who can be picked there («/teamsdata 3 pick») (the user's video, 2026-12-26)
 const GATHER_AT = [["food", "🌾 المزارع", "مزارع"], ["wood", "🪵 المناشر", "مناشر"], ["iron", "⛏ المناجم", "مناجم"]];
 const moonsText = (m) => m === undefined ? "" : m > 5 ? "5 هلال + " + (m - 5) + " أحمر" : m ? m + " هلال" : "مش مجند في القلعة";
-async function gatherTeams() {
+async function gatherTeams(first) {                     // first: the castle it opens on
   if (!relayOn()) return run("x-dhr");
   const body = sheet("⏳ بجيب الفرق...");
   const lost = () => el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." });
@@ -1236,6 +1239,7 @@ async function gatherTeams() {
   const box = el("div", {}), said = el("div", { class: "msg-text" });
   const name = (c) => `قلعة ${c.no}` + (c.n ? ` (${c.n})` : "");
   const castle = el("select", { "aria-label": "القلعة" }, ...got.castles.map((c) => el("option", { value: String(c.no), text: name(c) })));
+  if (got.castles.some((c) => c.no === first)) castle.value = String(first);
   const face = (h, extra) => [h.p ? el("img", { src: "data:image/jpeg;base64," + h.p, alt: "" }) : null, el("span", { text: h.n }),
     el("span", { class: "sum", text: moonsText(h.m) }), extra ? el("span", { class: "sum", text: extra }) : null];
   const say = async (words) => {
