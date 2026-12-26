@@ -1065,7 +1065,7 @@ function allCmds() {
              ["🔄 بعد اتبعني: كمّل الكل", "x-flr"], ["🛡 بعد اتبعني: صفّر + درع", "x-flz", "تصفّر النسخ اللي كانت بتتبع وتحط درع؟"],
              ["⏰ مواعيد الحملات", "x-cday"], ["📱 الحسابات المحجوزة", "x-held"],
              ["▶▶ افتح 3 مع بعض", "x-opna"], ["💪 افتح الكل حتى لو الجهاز اتضغط", "x-opf", "تفتح كل النسخ المقفولة من غير حد ومن غير ما تستنى الجهاز يهدى؟"], ["▶▶ افتح 5 مع بعض", "x-opnb"], ["➕ نسخة جديدة + حساب", "x-new"], ["🔁 نسخة جديدة: جرّب تاني بآخر بيانات", "x-nwa", "أعمل النسخة تاني بآخر بيانات كتبتها؟"], ["🔄 ريفرش أسماء الكل", "x-nms"], ["🔁 خيارات النقل", "x-mv"],
-             ["📱 نسخ التليفون", "x-phl"], ["🎓 علّم البوت صورة", "x-teach"], ["📚 اللي اتعلّم", "x-tgt"]]),
+             ["📱 نسخ التليفون", "x-phl"], ["📌 مين تفضل مفتوحة", "x-styl"], ["🎓 علّم البوت صورة", "x-teach"], ["📚 اللي اتعلّم", "x-tgt"]]),
     el("p", { class: "note", text: "أوامر قلعة واحدة جوّه القلعة نفسها: 🏰 تعديل قلعة ← القلعة ← الإعدادات ← الأوامر." }));
 }
 
@@ -1254,7 +1254,7 @@ async function gatherTeams(first) {                     // first: the castle it 
     if (!d || !d.heroes) return box.replaceChildren(lost());
     box.replaceChildren(el("button", { class: "cmd", text: "⬅ الفرق", onclick: show }), el("div", { class: "goods open" },
       ...d.heroes.filter((h) => !used.includes(h.i)).map((h) => el("button", { class: "good" + (h.m === 0 ? " away" : ""), onclick: () => say(`${words} ${h.i}`) },
-        ...face(h, h.g ? "أسرع في " + GATHER_AT.find((k) => k[0] === h.g)[1].slice(2).trim() : "")))));
+        ...face(h, [h.f ? "في التشكيلة " + h.f : "", h.g ? "أسرع في " + GATHER_AT.find((k) => k[0] === h.g)[1].slice(2).trim() : ""].filter(Boolean).join(" · "))))));
   };
   const level = (now, label, change) => {
     const s = el("select", { "aria-label": label }, ...[9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => el("option", { value: String(n), text: String(n) })));
@@ -1282,7 +1282,8 @@ async function gatherTeams(first) {                     // first: the castle it 
             el("button", { class: "chip" + (k === x.kind ? " on" : ""), text, onclick: () => say(`${i + 1} نوع ${word}`) }))),
           el("div", { class: "levels" }, el("span", { text: "من مستوى" }), level(x.hi, "يبدأ بمستوى", (n) => say(`${i + 1} مستوى ${n} ${Math.min(n, x.lo)}`)),
             el("span", { text: "لحد" }), level(x.lo, "ينزل لحد مستوى", (n) => say(`${i + 1} مستوى ${Math.max(n, x.hi)} ${n}`)))))),
-      d.teams.length < d.most ? el("button", { class: "cmd wide", text: "➕ فريق جمع", onclick: () => pick("جديد", used) }) : null));
+      d.teams.length < d.most ? el("button", { class: "cmd wide", text: "➕ فريق جمع", onclick: () => pick("جديد", used) }) : null,
+      d.auto ? el("button", { class: "cmd wide", text: "🤖 البوت يختار (من بره التشكيلات)", onclick: () => say("تلقائي") }) : null));
   }
   castle.addEventListener("change", () => { said.textContent = ""; show(); });
   body.replaceChildren(el("div", { class: "row" }, el("span", { text: "🦸 فرق الجمع:" }), castle), said, box);
@@ -1707,7 +1708,7 @@ function settings(c) {
       el("button", { class: "big danger small", text: "⛔ وقّف النسخة دي (كل اللي شغال عليها)",
                      onclick: () => run(`x-so-${n}`, `توقّف كل اللي شغال على ${c.name}؟ (النسخة تفضل مفتوحة)`) }),
       // the user, 2026-12-14: «حاجات الاغارة لوحدها، حاجات الحملات لوحدها، التسليم لوحده»
-      cmdGroup("📱 النسخة", [["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`]]),
+      cmdGroup("📱 النسخة", [["▶ افتح", `x-op-${n}`], ["🔑 سجّل دخول", `x-lg-${n}`], ["⏹ اقفل", `x-cl-${n}`, `تقفل نسخة ${c.name}؟`], ["📌 تفضل مفتوحة / لأ", `x-sty-${n}`]]),
       cmdGroup("🌾 الإغارة", [["🌾 إغارة", `x-rd-${n}`], ["🔭 تجسس", `x-sc-${n}`], ["🎛 خيارات الإغارة", `x-ro-${n}`]]),
       cmdGroup("🚚 التسليم", [["🚚 سلّم دلوقتي", `x-dv-${n}`]],
                [["📍 مين المستلم", () => openSec("المستلم")]]),
