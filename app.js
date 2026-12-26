@@ -1098,7 +1098,7 @@ function general() {
 
 // ---------------------------------------------------------------- «📋 المهام اليومية» (accounts/daily.py, the user 2026-12-20)
 // the user's groups, each folding open with «X من Y مفعل»; a switch goes to the bot at once (x-dtf-<task>)
-const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "📅 صندوق الدخول اليومي (التسجيل)"], [2, "🏜 صناديق الحدث (العاصفة / التنين / الصقل)"], [3, "🎁 صناديق المهام اليومية (آخر الجولة + كل دخلة)"], [4, "🎁 صندوق الهدايا (HOT!)"]]], ["🗂", "اعدادات المهام", [[5, "⚔ خوض المواجهات (تمشيط كامل)"], [6, "🏛 التبرع (للقصر — لؤلؤ مرة)"], [7, "🪤 صنع أفخاخ (الحرفي البارع، كل 24 ساعة)"], [8, "شارات شرف الحلف"], [9, "🏥 معالجة الجنود الجرحى (عالج بالموارد، بعد المتمردين)"], [10, "🦸 السحب المتقدم للأبطال (المجاني + صندوق استلام)"], [11, "🤝 صفقات الحلف (1 حديد × 3، أي عضو)"], [12, "⚔ تدريب الجنود (~600 في كل معسكر فاضي + جمع ✓)"], [13, "⛲ أمنية (كل المجانية)"]]], ["🚢", "الاستثمار", [[14, "🚢 السفينة والاستثمار (دهب — يبدأ مقفول)"]]], ["🏪", "متجر الجمل", [[15, "🐫 متجر الجمل (موارد + تسريع بالدهب + جواهر)"]]], ["🧩", "اعدادات متفرقة", [[16, "🤲 مساعدة الحلف كل ما تظهر (زرار «مساعدة»، كل النسخ)"], [17, "🔄 نافذة تحديث اللعبة لو ظهرت (تأكيد لوحده، كل النسخ)"], [18, "⚔ المتمردين (أعلى مستوى، لحد 10 أو الطاقة تخلص)"], [19, "🌾 جمع الموارد (حبوب / خشب / حديد، بعد الصفقات)"], [20, "📺 مشاهدة الإعلانات (الـ 10 بتوع اليوم)"], [21, "🐪 عاصفة الصحراء (المهام الشخصية + استلام اللي خلص)"], [22, "🤝 التبرع للحلف (موارد، ضغطة طويلة)"], [23, "⛏ الاستكشاف (التنقيب: استلام + تنقيب جديد 20 ساعة)"], [24, "🎖 جائزة النشاط (صندوق التواجد + صندوق VIP + مهام الحلف)"], [25, "🙋 طلب مساعدة الحلف (تطوير مزرعة / منشرة / منجم بالموارد)"], [26, "🪤 ورشة الأفخاخ (350 فخ بالموارد)"]]]];
+const DAILY = [["📦", "جمع الصناديق", [[0, "🎁 صندوق الـVIP"], [1, "📅 صندوق الدخول اليومي (التسجيل)"], [2, "🏜 صناديق الحدث (العاصفة / التنين / الصقل)"], [3, "🎁 صناديق المهام اليومية (آخر الجولة + كل دخلة)"], [4, "🎁 صندوق الهدايا (HOT!)"]]], ["🗂", "اعدادات المهام", [[5, "⚔ خوض المواجهات (تمشيط كامل)"], [6, "🏛 التبرع (للقصر — لؤلؤ مرة)"], [7, "🪤 صنع أفخاخ (الحرفي البارع، كل 24 ساعة)"], [8, "🎖 شارات شرف الحلف (من زرار «مساعدة»، بتخلص لوحدها)"], [9, "🏥 معالجة الجنود الجرحى (عالج بالموارد، بعد المتمردين)"], [10, "🦸 السحب المتقدم للأبطال (المجاني + صندوق استلام)"], [11, "🤝 صفقات الحلف (1 حديد × 3، أي عضو)"], [12, "⚔ تدريب الجنود (~600 في كل معسكر فاضي + جمع ✓)"], [13, "⛲ أمنية (كل المجانية)"]]], ["🚢", "الاستثمار", [[14, "🚢 السفينة والاستثمار (دهب — يبدأ مقفول)"]]], ["🏪", "متجر الجمل", [[15, "🐫 متجر الجمل (موارد + تسريع بالدهب + جواهر)"]]], ["🧩", "اعدادات متفرقة", [[16, "🤲 مساعدة الحلف كل ما تظهر (زرار «مساعدة»، كل النسخ)"], [17, "🔄 نافذة تحديث اللعبة لو ظهرت (تأكيد لوحده، كل النسخ)"], [18, "⚔ المتمردين (أعلى مستوى، لحد 10 أو الطاقة تخلص)"], [19, "🌾 جمع الموارد (حبوب / خشب / حديد، بعد الصفقات)"], [20, "📺 مشاهدة الإعلانات (الـ 10 بتوع اليوم)"], [21, "🐪 عاصفة الصحراء (المهام الشخصية + استلام اللي خلص)"], [22, "🤝 التبرع للحلف (موارد، ضغطة طويلة)"], [23, "⛏ الاستكشاف (التنقيب: استلام + تنقيب جديد 20 ساعة)"], [24, "🎖 جائزة النشاط (صندوق التواجد + صندوق VIP + مهام الحلف)"], [25, "🙋 طلب مساعدة الحلف (تطوير مزرعة / منشرة / منجم بالموارد)"], [26, "🪤 ورشة الأفخاخ (350 فخ بالموارد)"], [27, "🎁 صندوق السحب العادي (المجاني، كل ما عداده يخلص)"]]]];
 // what a task lets him choose (the daily page and the castle's buildings alike)
 function dailyOptions(i, label, dy) {
   if (label.startsWith("⛲")) {                     // «نوع الأمنية»: x-dwk-0 wheat / 1 wood / 2 iron
@@ -1117,7 +1117,7 @@ function dailyOptions(i, label, dy) {
   }
   if (label.startsWith("🌾 جمع الموارد")) {         // the tiles' level: x-dgl-1..9
     const lv = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [(dy.gl === n ? "✅ " : "") + "مستوى " + n, "x-dgl-" + n]);
-    return [cmdGrid(lv), el("button", { class: "cmd wide", text: "🦸 أبطال الجمع — اختار كل بطل يجمع إيه", onclick: gatherHeroes })];
+    return [cmdGrid(lv), el("button", { class: "cmd wide", text: "🦸 فرق الجمع — لكل قلعة أبطالها", onclick: gatherTeams })];
   }
   if (label.startsWith("🚢")) {                     // «🚢 السفينة»: x-dsd-N route, x-dsg-N gold
     const days = [1, 7, 14, 30].map((n, k) => [(dy.sd === k ? "✅ " : "") + n + " يوم", "x-dsd-" + k]);
@@ -1148,7 +1148,7 @@ function daily() {
     c.addEventListener("change", () => run("x-dqa-0"));
     const many = [[1, "1"], [3, "3"], [5, "5"], [8, "8"], [0, "كلهم مرة واحدة"]].map(([n, t]) => [(q.n === n ? "✅ " : "") + (n ? t + " مع بعض" : t), "x-dqn-" + n]);
     const mins = [[10, "10 دقايق"], [15, "15 دقيقة"], [20, "20 دقيقة"], [0, "من غير حد"]].map(([n, t]) => [(q.m === n ? "✅ " : "") + t, "x-dqm-" + n]);
-    const hours = [2, 3, 4].map((n) => [`⏰ كل ${n} ساعات`, "x-dqh-" + n]);
+    const hours = [[2, "ساعتين"], [310, "3 ساعات و10"], [4, "4 ساعات"]].map(([n, t]) => [`⏰ كل ${t}`, "x-dqh-" + n]);
     const castles = D.a.map((a) => [(q.c.includes(a.n) ? "✅ " : "⬜ ") + `${a.n}. ${a.name}`, "x-dqc-" + a.n]);
     const at = el("input", { type: "text", value: q.t.join(" "), dir: "ltr" });
     const save = el("button", { class: "cmd wide", text: "⏰ احفظ المواعيد", onclick: () => relayOn()
@@ -1223,65 +1223,66 @@ async function camelGoods() {
   }));
 }
 
-// «🦸 أبطال الجمع» (accounts/gather_heroes.py): the 69 heroes in their groups («/heroesdata»), one opened at a time; a tap
-// on a hero opens his four choices under the pictures (the user, 2026-12-25)
-const GATHER = [["food", "🌾 حبوب", "حبوب"], ["wood", "🪵 خشب", "خشب"], ["iron", "⛏ حديد", "حديد"], ["", "⛔ ما يطلعش جمع", "شيل"]];
-async function gatherHeroes() {
+// «🦸 فرق الجمع» (accounts/gather_teams.py): each castle's own teams («/teamsdata 3»), in each its hero, what he gathers and his
+// levels; a tap on the hero opens who can be picked there («/teamsdata 3 pick») (the user's video, 2026-12-26)
+const GATHER_AT = [["food", "🌾 المزارع", "مزارع"], ["wood", "🪵 المناشر", "مناشر"], ["iron", "⛏ المناجم", "مناجم"]];
+const moonsText = (m) => m === undefined ? "" : m > 5 ? "5 هلال + " + (m - 5) + " أحمر" : m ? m + " هلال" : "مش مجند في القلعة";
+async function gatherTeams() {
   if (!relayOn()) return run("x-dhr");
-  const body = sheet("⏳ بجيب الأبطال...");
-  const got = await camelAsk("/heroesdata");
-  if (!got || !got.groups) return body.replaceChildren(el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." }));
-  let castle = 0;                                      // whose cards are shown: 0 = the plain faces
-  const refill = [];
-  const from = el("select", { "aria-label": "صور قلعة" }, el("option", { value: "0", text: "الصور العادية" }),
-    ...(got.castles || []).map((n) => el("option", { value: String(n), text: "قلعة " + n })));
-  from.addEventListener("change", () => { castle = Number(from.value); refill.forEach((f) => f()); });
-  body.replaceChildren(el("div", { class: "row" }, el("span", { text: "صور وهلالات:" }), from), ...got.groups.map((g) => {
-    const box = el("div", { class: "goods" });
-    const sum = el("span", { class: "sum" });
-    const count = () => { sum.textContent = `${g.on} / ${g.of}`; };
-    const fill = async () => {
-      box.replaceChildren(el("p", { class: "wait", text: "⏳" }));
-      const d = await camelAsk(`/heroesdata ${g.k} ${castle || ""}`.trim());
-      if (!d || !d.heroes) return box.replaceChildren(el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." }));
-      const pick = el("div", { class: "msg-text" });
-      box.replaceChildren(pick, ...d.heroes.map((h) => {
-        const what = el("span", { class: "sum" });
-        const b = el("button", { class: "good" }, h.p ? el("img", { src: "data:image/jpeg;base64," + h.p, alt: "" }) : null,
-          el("span", { text: h.n }),
-          h.m === undefined ? null : el("span", { class: "sum", text: h.m ? h.m + " هلال" : "مش مجند في القلعة" }), what);
-        const show = () => {
-          b.classList.toggle("on", !!h.g);
-          what.textContent = h.g ? GATHER.find((k) => k[0] === h.g)[1] : "";
-        };
-        show();
-        b.addEventListener("click", () => {
-          const said = el("div", { class: "msg-text" });
-          pick.replaceChildren(el("b", { text: h.n + " يجمع إيه؟" }), el("div", { class: "row" }, ...GATHER.map(([k, text, word]) =>
-            el("button", { class: "cmd", text: (h.g === k ? "✅ " : "") + text, onclick: async () => {
-              const t = await camelSay(`/daily بطل ${h.i} ${word}`);
-              if (!t) return;
-              if (!!h.g !== !!k) { g.on += k ? 1 : -1; count(); }
-              h.g = k;
-              show();
-              pick.replaceChildren(said);
-              said.textContent = t;
-            } }))));
-          pick.scrollIntoView({ block: "nearest" });
-        });
-        return b;
-      }));
-    };
-    const head = el("button", { class: "link name", text: "◂ " + g.n });
-    head.addEventListener("click", () => {
-      const open = box.classList.toggle("open");
-      head.textContent = (open ? "▾ " : "◂ ") + g.n;
-      if (open) fill();
-    });
-    count();
-    refill.push(() => { if (box.classList.contains("open")) fill(); });
-    return el("div", {}, el("div", { class: "row" }, head, sum), box);
-  }));
+  const body = sheet("⏳ بجيب الفرق...");
+  const lost = () => el("div", { class: "msg-text", text: "⚠ البرنامج ما ردش — جرّب تاني." });
+  const got = await camelAsk("/teamsdata");
+  if (!got || !got.castles || !got.castles.length) return body.replaceChildren(lost());
+  const box = el("div", {}), said = el("div", { class: "msg-text" });
+  const name = (c) => `قلعة ${c.no}` + (c.n ? ` (${c.n})` : "");
+  const castle = el("select", { "aria-label": "القلعة" }, ...got.castles.map((c) => el("option", { value: String(c.no), text: name(c) })));
+  const face = (h, extra) => [h.p ? el("img", { src: "data:image/jpeg;base64," + h.p, alt: "" }) : null, el("span", { text: h.n }),
+    el("span", { class: "sum", text: moonsText(h.m) }), extra ? el("span", { class: "sum", text: extra }) : null];
+  const say = async (words) => {
+    const t = await camelSay(`/daily فريق ${castle.value} ${words}`);
+    if (!t) return;
+    said.textContent = t;
+    show();
+  };
+  const pick = async (words, used) => {
+    box.replaceChildren(el("p", { class: "wait", text: "⏳" }));
+    const d = await camelAsk(`/teamsdata ${castle.value} pick`);
+    if (!d || !d.heroes) return box.replaceChildren(lost());
+    box.replaceChildren(el("button", { class: "cmd", text: "⬅ الفرق", onclick: show }), el("div", { class: "goods open" },
+      ...d.heroes.filter((h) => !used.includes(h.i)).map((h) => el("button", { class: "good" + (h.m === 0 ? " away" : ""), onclick: () => say(`${words} ${h.i}`) },
+        ...face(h, h.g ? "أسرع في " + GATHER_AT.find((k) => k[0] === h.g)[1].slice(2).trim() : "")))));
+  };
+  const level = (now, label, change) => {
+    const s = el("select", { "aria-label": label }, ...[9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => el("option", { value: String(n), text: String(n) })));
+    s.value = String(now);
+    s.addEventListener("change", () => change(Number(s.value)));
+    return s;
+  };
+  async function show() {
+    const no = castle.value;
+    box.replaceChildren(el("p", { class: "wait", text: "⏳" }));
+    const d = await camelAsk("/teamsdata " + no);
+    if (castle.value !== no) return;                   // another castle was chosen meanwhile
+    if (!d || !d.teams) return box.replaceChildren(lost());
+    const c = got.castles.find((x) => String(x.no) === no);
+    c.n = d.teams.length;
+    castle.selectedOptions[0].textContent = name(c);
+    const used = d.teams.map((x) => x.i);
+    box.replaceChildren(el("div", {},                  // (el leaves the empty ones out)
+      d.teams.length ? null : el("p", { class: "wait", text: "مفيش فرق للقلعة دي لسه — بيبعت من التشكيلة 1." }),
+      ...d.teams.map((x, i) => el("div", { class: "team" },
+        el("button", { class: "good", "aria-label": "غيّر بطل فريق " + (i + 1), onclick: () => pick(`${i + 1} بطل`, used) }, ...face(x)),
+        el("div", {}, el("div", { class: "head" }, el("b", { text: "فريق الجمع " + (i + 1) }),
+            el("button", { class: "cmd danger", text: "🗑", "aria-label": "احذف فريق " + (i + 1), onclick: () => say(`${i + 1} حذف`) })),
+          el("div", { class: "chips" }, ...GATHER_AT.map(([k, text, word]) =>
+            el("button", { class: "chip" + (k === x.kind ? " on" : ""), text, onclick: () => say(`${i + 1} نوع ${word}`) }))),
+          el("div", { class: "levels" }, el("span", { text: "من مستوى" }), level(x.hi, "يبدأ بمستوى", (n) => say(`${i + 1} مستوى ${n} ${Math.min(n, x.lo)}`)),
+            el("span", { text: "لحد" }), level(x.lo, "ينزل لحد مستوى", (n) => say(`${i + 1} مستوى ${Math.max(n, x.hi)} ${n}`)))))),
+      d.teams.length < d.most ? el("button", { class: "cmd wide", text: "➕ فريق جمع", onclick: () => pick("جديد", used) }) : null));
+  }
+  castle.addEventListener("change", () => { said.textContent = ""; show(); });
+  body.replaceChildren(el("div", { class: "row" }, el("span", { text: "🦸 فرق الجمع:" }), castle), said, box);
+  show();
 }
 
 // ---------------------------------------------------------------- «🔄 فتح بالدور» (accounts/turns.py)
